@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Web: servidor de desarrollo", "type": "npm", "script": "dev", "isBackground": true, "problemMatcher": [], "group": "build" },
+    { "label": "APK: compilar (debug)", "type": "npm", "script": "apk", "group": { "kind": "build", "isDefault": true }, "problemMatcher": [], "presentation": { "reveal": "always", "panel": "dedicated" } },
+    { "label": "APK: compilar (release)", "type": "npm", "script": "apk:release", "problemMatcher": [] },
+    { "label": "AAB: Play Store (release)", "type": "npm", "script": "aab", "problemMatcher": [] },
+    { "label": "Android: sincronizar cambios", "type": "npm", "script": "android:sync", "problemMatcher": [] },
+    { "label": "Android: instalar y ejecutar en el móvil", "type": "npm", "script": "android:run", "problemMatcher": [] },
+    { "label": "Android: abrir en Android Studio", "type": "npm", "script": "android:open", "problemMatcher": [] },
+    { "label": "Regenerar iconos", "type": "npm", "script": "icons", "problemMatcher": [] },
+    { "label": "Comprobar tipos", "type": "npm", "script": "typecheck", "problemMatcher": ["$tsc"] }
+  ]
+}

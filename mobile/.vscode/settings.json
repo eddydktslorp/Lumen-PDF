@@ -1,0 +1,11 @@
+{
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "editor.formatOnSave": true,
+  "files.exclude": { "android/.gradle": true, "android/app/build": true, "android/build": true },
+  "tailwindCSS.experimental.classRegex": [
+    [
+      "className=\"([^\"]*)\""
+    ]
+  ],
+  "java.configuration.updateBuildConfiguration": "automatic"
+}

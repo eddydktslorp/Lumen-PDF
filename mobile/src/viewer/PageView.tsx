@@ -1,0 +1,177 @@
+import { memo, useEffect, useMemo, useRef } from 'react';
+import { pdfjs } from '@/core/pdfjs';
+import { hit } from '@/core/geometry';
+import { useNear } from '@/hooks/useNear';
+import { useDoc } from '@/store/documentStore';
+import { useViewer } from '@/store/viewerStore';
+import { useAnn } from '@/store/annotationStore';
+import { useUi } from '@/store/uiStore';
+import type { PDFDocumentProxy, Pt } from '@/types';
+import { AnnotationControls, AnnotationShapes } from './AnnotationLayer';
+
+/* Orden de capas dentro de cada página (de abajo hacia arriba):
+   1 canvas (render pdf.js) · 2 formas de anotación · 3 resultados de búsqueda ·
+   4 capa de texto (selección) · 5 controles (dibujo, selección, edición) */
+
+interface LayerProps {
+  pdf: PDFDocumentProxy;
+  version: number;
+  index: number;
+  scale: number;
+}
+
+function CanvasLayer({ pdf, version, index, scale, invert }: LayerProps & { invert: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    let task: { cancel: () => void } | null = null;
+    const t = setTimeout(async () => {
+      try {
+        const page = await pdf.getPage(index + 1);
+        if (cancelled) return;
+        const vp = page.getViewport({ scale });
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        // Se dibuja fuera de pantalla y luego se copia: evita el parpadeo al hacer zoom
+        const off = document.createElement('canvas');
+        off.width = Math.floor(vp.width * dpr);
+        off.height = Math.floor(vp.height * dpr);
+        const rt = page.render({ canvasContext: off.getContext('2d')!, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
+        task = rt;
+        await rt.promise;
+        const c = ref.current;
+        if (cancelled || !c) return;
+        c.width = off.width;
+        c.height = off.height;
+        c.getContext('2d')!.drawImage(off, 0, 0);
+      } catch {
+        /* render cancelado o documento reemplazado */
+      }
+    }, 20);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+      task?.cancel();
+    };
+  }, [pdf, version, index, scale]);
+
+  return <canvas ref={ref} className="absolute inset-0 h-full w-full" style={invert ? { filter: 'invert(1) hue-rotate(180deg)' } : undefined} />;
+}
+
+function TextLayerView({ pdf, version, index, scale, interactive }: LayerProps & { interactive: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    let layer: InstanceType<typeof pdfjs.TextLayer> | null = null;
+    const t = setTimeout(async () => {
+      try {
+        const page = await pdf.getPage(index + 1);
+        const el = ref.current;
+        if (cancelled || !el) return;
+        el.replaceChildren();
+        layer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: el, viewport: page.getViewport({ scale }) });
+        await layer.render();
+      } catch {
+        /* cancelado */
+      }
+    }, 40);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+      layer?.cancel();
+    };
+  }, [pdf, version, index, scale]);
+
+  return <div ref={ref} className="textLayer" style={{ pointerEvents: interactive ? 'auto' : 'none' }} />;
+}
+
+function SearchLayer({ index, scale }: { index: number; scale: number }) {
+  const hits = useViewer((s) => s.hits);
+  const active = useViewer((s) => s.active);
+  const mine = useMemo(() => hits.map((h, i) => ({ h, i })).filter((x) => x.h.page === index), [hits, index]);
+  if (!mine.length) return null;
+  return (
+    <div className="pointer-events-none absolute inset-0">
+      {mine.flatMap(({ h, i }) =>
+        h.rects.map((r, k) => (
+          <div
+            key={`${i}-${k}`}
+            className="absolute rounded-[2px]"
+            style={{
+              left: r.x * scale,
+              top: r.y * scale,
+              width: r.w * scale,
+              height: r.h * scale,
+              background: i === active ? 'rgb(var(--c-accent) / 0.55)' : 'rgb(var(--c-warning) / 0.4)',
+              mixBlendMode: 'multiply',
+            }}
+          />
+        )),
+      )}
+    </div>
+  );
+}
+
+const TEXT_TOOLS = ['select', 'highlight', 'underline', 'strike'];
+
+export const PageView = memo(function PageView({ index, root }: { index: number; root: HTMLElement | null }) {
+  const pdf = useDoc((s) => s.pdf);
+  const version = useDoc((s) => s.version);
+  const size = useDoc((s) => s.pageSizes[index]);
+  const scale = useViewer((s) => s.scale);
+  const tool = useAnn((s) => s.tool);
+  const invert = useUi((s) => s.docInvert);
+  const ref = useRef<HTMLDivElement>(null);
+  const near = useNear(ref, root);
+
+  if (!size) return null;
+  const w = size.w * scale;
+  const h = size.h * scale;
+
+  const toBase = (e: React.MouseEvent): Pt => {
+    const r = ref.current!.getBoundingClientRect();
+    return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale];
+  };
+  const pick = (e: React.MouseEvent) => {
+    const p = toBase(e);
+    const list = useAnn.getState().items.filter((a) => a.page === index);
+    return [...list].reverse().find((a) => hit(a, p, 4 / scale + 2));
+  };
+
+  // Toque: selecciona una anotación; sobre una ya seleccionada de texto/nota, la edita.
+  // Toque en vacío (modo Leer): oculta/muestra las barras (modo inmersivo).
+  const onClick = (e: React.MouseEvent) => {
+    if (tool !== 'select') return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    const a = pick(e);
+    const ann = useAnn.getState();
+    if (a && ann.selectedId === a.id && (a.type === 'text' || a.type === 'note')) {
+      ann.startEditing(a.id);
+      return;
+    }
+    ann.select(a?.id ?? null);
+    if (!a) useUi.getState().toggleChrome();
+  };
+
+  return (
+    <div
+      ref={ref}
+      data-page={index + 1}
+      className="relative shrink-0 bg-white shadow-page ring-1 ring-black/10"
+      style={{ width: w, height: h, ['--scale-factor' as string]: scale, ['--total-scale-factor' as string]: scale }}
+      onClick={onClick}
+    >
+      {near && pdf ? (
+        <>
+          <CanvasLayer pdf={pdf} version={version} index={index} scale={scale} invert={invert} />
+          <AnnotationShapes index={index} size={size} />
+          <SearchLayer index={index} scale={scale} />
+          <TextLayerView pdf={pdf} version={version} index={index} scale={scale} interactive={TEXT_TOOLS.includes(tool)} />
+          <AnnotationControls index={index} size={size} />
+        </>
+      ) : (
+        <div className="absolute inset-0 grid place-items-center text-sm text-neutral-400">{index + 1}</div>
+      )}
+    </div>
+  );
+});

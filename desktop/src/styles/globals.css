@@ -1,0 +1,185 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   LUMEN PDF · ESTILOS BASE Y COMPONENTES
+   Solo usa tokens (tokens.css). Nada de colores sueltos aquí.
+   ========================================================================== */
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg font-sans text-base text-fg antialiased;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  input,
+  textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  ::selection {
+    background: rgb(var(--c-accent) / 0.35);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--c-border-strong)) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--c-border-strong));
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--c-text-faint));
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  button {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+@layer components {
+  .app-drag {
+    -webkit-app-region: drag;
+  }
+  .app-no-drag {
+    -webkit-app-region: no-drag;
+  }
+
+  /* ---------- Botones ---------- */
+  .btn {
+    @apply inline-flex h-8 shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors duration-fast disabled:pointer-events-none disabled:opacity-40;
+  }
+  .btn-sm {
+    @apply h-7 px-2.5 text-xs;
+  }
+  .btn-primary {
+    @apply bg-accent text-accent-fg hover:bg-accent-hover;
+  }
+  .btn-secondary {
+    @apply border border-line bg-surface-2 text-fg hover:border-line-strong hover:bg-surface-3;
+  }
+  .btn-ghost {
+    @apply text-fg-muted hover:bg-surface-3 hover:text-fg;
+  }
+  .btn-danger {
+    @apply bg-danger/15 text-danger hover:bg-danger/25;
+  }
+  .icon-btn {
+    @apply grid h-8 w-8 shrink-0 place-items-center rounded-md text-fg-muted transition-colors duration-fast hover:bg-surface-3 hover:text-fg disabled:pointer-events-none disabled:opacity-35;
+  }
+  .icon-btn[data-active='true'] {
+    @apply bg-accent/20 text-accent;
+  }
+
+  /* ---------- Campos ---------- */
+  .input {
+    @apply h-8 w-full rounded-md border border-line bg-surface-2 px-2.5 text-sm text-fg placeholder:text-fg-faint transition-colors duration-fast hover:border-line-strong focus:border-accent focus:outline-none;
+  }
+  .kbd {
+    @apply inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-line bg-surface-3 px-1 font-mono text-[10px] text-fg-muted;
+  }
+  .panel-title {
+    @apply text-xs font-semibold uppercase tracking-wider text-fg-faint;
+  }
+  .surface-card {
+    @apply rounded-lg border border-line bg-surface shadow-2;
+  }
+
+  /* ---------- Menús ---------- */
+  .menu {
+    @apply z-menu min-w-[220px] animate-pop-in rounded-lg border border-line bg-surface-2 p-1 shadow-3;
+  }
+  .menu-item {
+    @apply flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-fg transition-colors duration-fast hover:bg-accent/15 disabled:pointer-events-none disabled:opacity-40;
+  }
+  .menu-sep {
+    @apply my-1 h-px bg-line;
+  }
+
+  /* ---------- Lista de paneles ---------- */
+  .list-row {
+    @apply flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-fg-muted transition-colors duration-fast hover:bg-surface-3 hover:text-fg;
+  }
+  .list-row[data-active='true'] {
+    @apply bg-accent/15 text-fg;
+  }
+}
+
+/* ---------- Capa de texto de pdf.js ----------
+   Sin estas reglas el texto de la capa quedaba VISIBLE (duplicado detrás/encima de la página).
+   La capa debe ser transparente: solo sirve para seleccionar y copiar texto. */
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  opacity: 1;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+}
+.textLayer span.markedContent {
+  top: 0;
+  height: 0;
+}
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: -1;
+  cursor: default;
+  user-select: none;
+}
+.textLayer.selecting .endOfContent {
+  top: 0;
+}
+.textLayer ::selection {
+  background: rgb(var(--c-accent) / 0.35);
+  color: transparent;
+}
+
+/* Barras de desplazamiento ocultas (p. ej. la barra de herramientas) */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

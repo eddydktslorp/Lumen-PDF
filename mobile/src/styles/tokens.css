@@ -1,0 +1,116 @@
+/* ==========================================================================
+   LUMEN PDF · DESIGN TOKENS
+   Única fuente de verdad visual. Tailwind (tailwind.config.ts) y
+   src/design/tokens.ts leen estas variables.
+   Colores en canales "R G B" para soportar opacidad: rgb(var(--c-x) / .5)
+   ========================================================================== */
+
+:root {
+  /* ---- Tipografía ---- */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+
+  /* ---- Radios ---- */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+
+  /* ---- Movimiento ---- */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 320ms;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ---- Dimensiones de layout (la navegación depende de estas medidas) ---- */
+  --titlebar-h: 0px;
+  --toolbar-h: 48px;
+  --rail-w: 52px;
+  --panel-w: 288px;
+  --props-w: 264px;
+  --status-h: 28px;
+  --control-h: 44px; /* altura estándar de botones/inputs */
+  --icon-size: 18px;
+}
+
+/* ---- Móvil: medidas táctiles (mín. 44 px por objetivo) ---- */
+:root {
+  --appbar-h: 56px;
+  --bottomnav-h: 64px;
+  --toolstrip-h: 56px;
+  --touch: 44px;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+/* ---------------------------- TEMA OSCURO (por defecto) ---------------------------- */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --c-bg: 15 16 20;
+  --c-canvas: 44 47 57; /* fondo detrás de las páginas: gris medio, menos contraste con la hoja blanca */
+  --c-surface: 22 24 29;
+  --c-surface-2: 29 31 38;
+  --c-surface-3: 39 42 51;
+  --c-border: 44 48 59;
+  --c-border-strong: 66 71 86;
+  --c-text: 235 237 242;
+  --c-text-muted: 155 161 178;
+  --c-text-faint: 105 111 128;
+  --c-accent: 109 109 240;
+  --c-accent-hover: 132 132 247;
+  --c-accent-soft: 109 109 240; /* usar con /15 /20 */
+  --c-accent-fg: 255 255 255;
+  --c-danger: 240 82 82;
+  --c-success: 52 199 140;
+  --c-warning: 245 176 65;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 6px 18px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-3: 0 18px 48px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --shadow-page: 0 2px 6px rgb(0 0 0 / 0.5), 0 14px 40px rgb(0 0 0 / 0.45);
+  --shadow-focus: 0 0 0 2px rgb(var(--c-bg)), 0 0 0 4px rgb(var(--c-accent) / 0.85);
+}
+
+/* ---------------------------- TEMA CLARO ---------------------------- */
+[data-theme='light'] {
+  color-scheme: light;
+  --c-bg: 246 247 249;
+  --c-canvas: 226 229 235;
+  --c-surface: 255 255 255;
+  --c-surface-2: 243 244 247;
+  --c-surface-3: 232 234 239;
+  --c-border: 222 225 232;
+  --c-border-strong: 196 201 212;
+  --c-text: 24 27 36;
+  --c-text-muted: 92 99 118;
+  --c-text-faint: 140 146 163;
+  --c-accent: 84 84 214;
+  --c-accent-hover: 66 66 190;
+  --c-accent-soft: 84 84 214;
+  --c-accent-fg: 255 255 255;
+  --c-danger: 214 58 58;
+  --c-success: 22 160 108;
+  --c-warning: 200 130 20;
+
+  --shadow-1: 0 1px 2px rgb(20 24 40 / 0.08);
+  --shadow-2: 0 6px 18px rgb(20 24 40 / 0.12), 0 0 0 1px rgb(20 24 40 / 0.05);
+  --shadow-3: 0 18px 48px rgb(20 24 40 / 0.18), 0 0 0 1px rgb(20 24 40 / 0.06);
+  --shadow-page: 0 1px 3px rgb(20 24 40 / 0.18), 0 10px 30px rgb(20 24 40 / 0.14);
+  --shadow-focus: 0 0 0 2px rgb(var(--c-bg)), 0 0 0 4px rgb(var(--c-accent) / 0.85);
+}
+
+/* ---------------------------- Paleta de anotaciones ---------------------------- */
+:root {
+  --ann-yellow: #ffd84d;
+  --ann-green: #5ee08a;
+  --ann-blue: #5aa9ff;
+  --ann-pink: #ff7eb6;
+  --ann-orange: #ff9f45;
+  --ann-red: #ff4d4d;
+  --ann-purple: #a78bfa;
+  --ann-black: #111111;
+}

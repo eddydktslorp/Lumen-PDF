@@ -1,0 +1,15 @@
+* text=auto eol=lf
+
+# Los scripts de Windows necesitan CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binarios: Git no debe normalizar ni intentar fusionarlos como texto.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.jar binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
