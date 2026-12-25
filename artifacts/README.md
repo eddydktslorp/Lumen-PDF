@@ -9,7 +9,7 @@ artifacts/
 ├── pc/
 │   └── Lumen-PDF-1.0.0-portable.exe   83,65 MB  (87.712.864 bytes)
 ├── mobile/
-│   └── Lumen-PDF-1.0.0-debug.apk      5,31 MB   (5.565.065 bytes)
+│   └── Lumen-PDF-1.0.0-debug.apk      5,31 MB   (5.565.157 bytes)
 ├── SHA256SUMS.txt
 └── README.md
 ```
@@ -28,11 +28,14 @@ artifacts/
 - Archivo: `mobile/Lumen-PDF-1.0.0-debug.apk`
 - Paquete: `com.lumenpdf.app`; `versionName 1.0.0`; `versionCode 10001`.
 - `minSdk 22`; `targetSdk 34`; `allowBackup=false`.
-- SHA-256: `2a3fd438dd86e91719ad863c397b0f411f9d68be2559398762a461943ffcb884`
+- SHA-256: `150ebfd02adf32102780eb62468a059713b94e5ece97eda7ef6903d6aabb0832`
 - Es un APK **debug** instalable para pruebas; no es una build firmada para Google Play.
 
 ### Cambios de esta versión
 
+- **Carga de páginas prioritaria:** la hidratación de tamaños ya no lanza 32 peticiones al abrir; espera 700 ms y procesa lotes de 8 con pausas, dejando libre a `pdf.js` para dibujar las primeras páginas.
+- En una prueba con un PDF de 24 páginas, la primera página estuvo dibujada en ~0,30 s y la segunda en ~0,31 s.
+- El canvas se limita a 2560 px de lado y ~4 MP: el zoom 4× se redibujó en ~60 ms en la misma prueba, sin disparar la memoria.
 - El pellizco ya no se interpreta como un toque ni navega a otra página; la página permanece estable al aumentar o reducir el zoom.
 - Navegación y `scroll` del visor ya no se desvían por el ajuste automático de tamaño.
 - Se cancelan correctamente el dibujo, la selección y el arrastre de hojas cuando aparece un segundo dedo.

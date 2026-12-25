@@ -20,6 +20,10 @@ interface LayerProps {
   scale: number;
 }
 
+/* Límites de memoria para que el zoom alto no dispare el coste de rasterizado en móvil. */
+const MAX_CANVAS_SIDE = 2560;
+const MAX_CANVAS_PIXELS = 4_000_000;
+
 function CanvasLayer({ pdf, version, index, scale, invert }: LayerProps & { invert: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -29,13 +33,19 @@ function CanvasLayer({ pdf, version, index, scale, invert }: LayerProps & { inve
       try {
         const page = await pdf.getPage(index + 1);
         if (cancelled) return;
-        const vp = page.getViewport({ scale });
+        const base = page.getViewport({ scale: 1 });
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const renderScale = Math.min(
+          scale * dpr,
+          MAX_CANVAS_SIDE / Math.max(base.width, base.height),
+          Math.sqrt(MAX_CANVAS_PIXELS / (base.width * base.height)),
+        );
+        const vp = page.getViewport({ scale: renderScale });
         // Se dibuja fuera de pantalla y luego se copia: evita el parpadeo al hacer zoom
         const off = document.createElement('canvas');
-        off.width = Math.floor(vp.width * dpr);
-        off.height = Math.floor(vp.height * dpr);
-        const rt = page.render({ canvasContext: off.getContext('2d')!, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
+        off.width = Math.max(1, Math.floor(vp.width));
+        off.height = Math.max(1, Math.floor(vp.height));
+        const rt = page.render({ canvasContext: off.getContext('2d')!, viewport: vp });
         task = rt;
         await rt.promise;
         const c = ref.current;
@@ -46,7 +56,7 @@ function CanvasLayer({ pdf, version, index, scale, invert }: LayerProps & { inve
       } catch {
         /* render cancelado o documento reemplazado */
       }
-    }, 20);
+    }, 0);
     return () => {
       cancelled = true;
       clearTimeout(t);
@@ -73,7 +83,7 @@ function TextLayerView({ pdf, version, index, scale, interactive }: LayerProps &
       } catch {
         /* cancelado */
       }
-    }, 40);
+    }, 80);
     return () => {
       cancelled = true;
       clearTimeout(t);

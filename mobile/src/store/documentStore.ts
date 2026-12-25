@@ -47,32 +47,40 @@ async function mount(bytes: Uint8Array, password?: string) {
   return { pdf, first, numPages: pdf.numPages, pageSizes: new Array<PageSize>(pdf.numPages).fill(first) };
 }
 
-const BATCH = 32;
+const BATCH = 8;
+const HYDRATE_DELAY = 700;
+let hydrateToken = 0;
 
 function hydrateSizes(pdf: PDFDocumentProxy, first: PageSize) {
   const n = pdf.numPages;
   if (n < 2) return;
-  void (async () => {
-    const sizes = new Array<PageSize>(n).fill(first);
-    for (let i = 1; i < n; i += BATCH) {
-      if (useDoc.getState().pdf !== pdf) return; // el documento fue reemplazado
-      const end = Math.min(n, i + BATCH);
-      try {
-        const pages = await Promise.all(Array.from({ length: end - i }, (_, k) => pdf.getPage(i + k + 1)));
-        let changed = false;
-        pages.forEach((p, k) => {
-          const v = p.getViewport({ scale: 1 });
-          const s = { w: v.width, h: v.height };
-          if (s.w !== first.w || s.h !== first.h) changed = true;
-          sizes[i + k] = s;
-        });
-        // Solo se notifica a la UI si alguna página difiere de la primera
-        if (changed && useDoc.getState().pdf === pdf) useDoc.setState({ pageSizes: [...sizes] });
-      } catch {
-        return;
+  const token = ++hydrateToken;
+  // No competir con el render de las primeras páginas: los tamaños se completan después
+  // en lotes pequeños y cedidos, solo para documentos con páginas de tamaño distinto.
+  window.setTimeout(() => {
+    void (async () => {
+      const sizes = new Array<PageSize>(n).fill(first);
+      for (let i = 1; i < n; i += BATCH) {
+        if (token !== hydrateToken || useDoc.getState().pdf !== pdf) return;
+        const end = Math.min(n, i + BATCH);
+        try {
+          const pages = await Promise.all(Array.from({ length: end - i }, (_, k) => pdf.getPage(i + k + 1)));
+          let changed = false;
+          pages.forEach((p, k) => {
+            const v = p.getViewport({ scale: 1 });
+            const s = { w: v.width, h: v.height };
+            if (s.w !== first.w || s.h !== first.h) changed = true;
+            sizes[i + k] = s;
+          });
+          // Solo se notifica a la UI si alguna página difiere de la primera.
+          if (changed && useDoc.getState().pdf === pdf) useDoc.setState({ pageSizes: [...sizes] });
+        } catch {
+          return;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 16));
       }
-    }
-  })();
+    })();
+  }, HYDRATE_DELAY);
 }
 
 const HISTORY_LIMIT = 10;
@@ -189,6 +197,7 @@ export const useDoc = create<DocState>((set, get) => ({
   cancelPassword: () => set({ passwordRequest: null }),
 
   close: () => {
+    hydrateToken++;
     get().pdf?.destroy();
     set({
       fileName: null,
