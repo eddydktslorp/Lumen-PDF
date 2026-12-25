@@ -95,13 +95,6 @@ Los scripts son únicamente envoltorios: cada app se puede usar directamente des
 - **[Miniaturas nativas](desktop/native/README.md):** compilación y registro del proveedor de Windows.
 - **[Builds locales](artifacts/README.md):** estructura de `artifacts/`, hashes y cómo regenerar los binarios.
 
-## Estado del repositorio
+## Licencia
 
-- No se versionan `node_modules/`, `dist/`, `release/`, `native/bin/`, cachés de Gradle, el APK ni la carpeta de recursos web generada dentro de `android/`.
-- No hay keystores, contraseñas, `local.properties` ni rutas locales de esta máquina.
-- El proyecto no declara una licencia propia ni dispone todavía de pruebas automatizadas.
-- Las anotaciones de texto usan **Noto Sans** (SIL Open Font License); la licencia de la fuente está incluida en `src/assets/fonts/OFL.txt` de cada app.
-
-## Autoría
-
-Desarrollado por **eddydktslorp**. Los identificadores técnicos usan `com.lumenpdf.app` y no contienen datos personales.
+© 2026 eddydktslorp. Todos los derechos reservados.
