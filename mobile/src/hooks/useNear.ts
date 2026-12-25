@@ -13,13 +13,26 @@ export function useNear(ref: RefObject<HTMLElement>, root: HTMLElement | null, m
     if (!el || !root) return;
     let timer = 0;
     const marginPx = Number.parseFloat(margin) || 0;
-    const revealIfClose = () => {
+    const inRange = () => {
       const box = el.getBoundingClientRect();
       const view = root.getBoundingClientRect();
-      if (box.bottom >= view.top - marginPx && box.top <= view.bottom + marginPx) {
+      return box.bottom >= view.top - marginPx && box.top <= view.bottom + marginPx;
+    };
+    const revealIfClose = () => {
+      if (inRange()) {
         window.clearTimeout(timer);
         setNear(true);
       }
+    };
+    const hideIfAway = () => {
+      window.clearTimeout(timer);
+      timer = 0;
+      // Un pellizco puede durar más que la histéresis: aplazar la descarga hasta soltar.
+      if (root.dataset.gesture === '1') {
+        timer = window.setTimeout(hideIfAway, 200);
+        return;
+      }
+      if (!inRange()) setNear(false);
     };
     const io = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
@@ -27,7 +40,7 @@ export function useNear(ref: RefObject<HTMLElement>, root: HTMLElement | null, m
         setNear(true);
       } else {
         window.clearTimeout(timer);
-        timer = window.setTimeout(() => setNear(false), lingerMs);
+        timer = window.setTimeout(hideIfAway, lingerMs);
       }
     }, { root, rootMargin: margin });
     io.observe(el);

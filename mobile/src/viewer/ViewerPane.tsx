@@ -130,6 +130,7 @@ export function ViewerPane() {
     const suppressClick = (ms = 550) => {
       suppressClickUntil.current = Math.max(suppressClickUntil.current, now() + ms);
     };
+    const notifySettled = () => window.dispatchEvent(new Event('lumen:viewer-settled'));
     const applyPendingAnchor = () => {
       anchorFrame = 0;
       const anchor = pendingAnchor.current;
@@ -138,7 +139,7 @@ export function ViewerPane() {
       root.scrollLeft = inner.current.offsetLeft + anchor.x * anchor.ratio - anchor.viewX;
       root.scrollTop = inner.current.offsetTop + anchor.y * anchor.ratio - anchor.viewY;
       last.current = { top: root.scrollTop, height: root.scrollHeight };
-      window.dispatchEvent(new Event('lumen:viewer-settled'));
+      notifySettled();
     };
 
     /** Cambia la escala y deja el ancla para aplicarla cuando React actualice el DOM. */
@@ -167,6 +168,9 @@ export function ViewerPane() {
     };
 
     const startPinch = (touches: TouchList) => {
+      // Mientras dure el gesto no se descarga ninguna página: la transformación CSS
+      // puede sacarla temporalmente del viewport y no debe perderse su canvas.
+      root.dataset.gesture = '1';
       window.dispatchEvent(new Event('lumen:cancel-draw'));
       window.getSelection()?.removeAllRanges();
       const m = mid(touches);
@@ -178,21 +182,25 @@ export function ViewerPane() {
 
     const cancelPinch = () => {
       pinch = null;
+      delete root.dataset.gesture;
       el.style.transform = '';
       el.style.willChange = '';
       last.current = { top: root.scrollTop, height: root.scrollHeight };
+      requestAnimationFrame(notifySettled);
     };
 
     const finishPinch = (cancelled: boolean) => {
       const p = pinch;
       if (!p) return;
       pinch = null;
+      delete root.dataset.gesture;
       suppressClick();
       el.style.willChange = '';
       if (cancelled) {
         el.style.transform = '';
         el.style.transformOrigin = '';
         last.current = { top: root.scrollTop, height: root.scrollHeight };
+        requestAnimationFrame(notifySettled);
         return;
       }
       if (Math.abs(p.ratio - 1) < 0.03) {
@@ -201,6 +209,7 @@ export function ViewerPane() {
         root.scrollLeft -= p.mx - p.m0.x;
         root.scrollTop -= p.my - p.m0.y;
         last.current = { top: root.scrollTop, height: root.scrollHeight };
+        requestAnimationFrame(notifySettled);
         return;
       }
       zoomAt(p.s0 * p.ratio, { ox: p.ox, oy: p.oy }, { x: p.mx, y: p.my });
@@ -295,6 +304,7 @@ export function ViewerPane() {
     root.addEventListener('touchcancel', onTouchCancel, { passive: true });
     root.addEventListener('wheel', onWheel, { passive: false });
     return () => {
+      delete root.dataset.gesture;
       if (anchorFrame) cancelAnimationFrame(anchorFrame);
       root.removeEventListener('touchstart', onTouchStart);
       root.removeEventListener('touchmove', onTouchMove);
