@@ -8,6 +8,14 @@ import { useMarkupFromSelection } from './useMarkup';
 
 const DRAW = ['ink', 'rect', 'ellipse', 'arrow', 'eraser'];
 
+interface ZoomAnchor {
+  x: number;
+  y: number;
+  viewX: number;
+  viewY: number;
+  ratio: number;
+}
+
 /**
  * Visor táctil con desplazamiento continuo.
  *  · 1 dedo: desplazar (nativo) o dibujar si hay herramienta de dibujo
@@ -28,6 +36,10 @@ export function ViewerPane() {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const inner = useRef<HTMLDivElement>(null);
   const last = useRef({ top: 0, height: 1 });
+  /** Punto del contenido que debe quedar bajo los dedos después de cambiar el zoom. */
+  const pendingAnchor = useRef<ZoomAnchor | null>(null);
+  /** Evita que el click sintetizado tras un pellizco active la página. */
+  const suppressClickUntil = useRef(0);
 
   useMarkupFromSelection();
 
@@ -51,9 +63,9 @@ export function ViewerPane() {
     return () => ro.disconnect();
   }, [root, fit, sizes, fit === 'page' ? page : 0]);
 
-  /* Al cambiar el zoom, conserva la posición relativa del scroll (los gestos la refinan después) */
+  /* Cambios de zoom sin pellizco: conserva la posición relativa del scroll. */
   useLayoutEffect(() => {
-    if (!root) return;
+    if (!root || pendingAnchor.current) return;
     const { top, height } = last.current;
     if (height > 1) root.scrollTop = (top / height) * root.scrollHeight;
     last.current = { top: root.scrollTop, height: root.scrollHeight };
@@ -98,80 +110,161 @@ export function ViewerPane() {
   /* ------------------------------ Gestos ------------------------------ */
   useEffect(() => {
     if (!root) return;
-    const el = inner.current!;
+    const el = inner.current;
+    if (!el) return;
     const clamp = (s: number) => Math.min(ZOOM.max, Math.max(ZOOM.min, s));
     const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const mid = (t: TouchList) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+    const now = () => performance.now();
 
-    /** Cambia la escala dejando el punto (cx, cy) de la pantalla donde estaba */
-    const zoomAt = (newScale: number, from: { ox: number; oy: number }, screen: { x: number; y: number }) => {
-      const old = useViewer.getState().scale;
-      const target = clamp(newScale);
-      const r = target / old;
-      useViewer.getState().setScale(target); // update sincrónico: el DOM ya tiene el nuevo tamaño
-      el.style.transform = '';
-      const rr = root.getBoundingClientRect();
-      root.scrollLeft = el.offsetLeft + from.ox * r - (screen.x - rr.left);
-      root.scrollTop = el.offsetTop + from.oy * r - (screen.y - rr.top);
+    let pinch: { d0: number; m0: { x: number; y: number }; ox: number; oy: number; s0: number; ratio: number; mx: number; my: number } | null = null;
+    let down: { id: number; t: number; x: number; y: number } | null = null;
+    let lastTap = { t: 0, x: 0, y: 0 };
+    let anchorFrame = 0;
+
+    const clearTap = () => {
+      down = null;
+      lastTap = { t: 0, x: 0, y: 0 };
+    };
+    const suppressClick = (ms = 550) => {
+      suppressClickUntil.current = Math.max(suppressClickUntil.current, now() + ms);
+    };
+    const applyPendingAnchor = () => {
+      anchorFrame = 0;
+      const anchor = pendingAnchor.current;
+      if (!anchor || !inner.current) return;
+      pendingAnchor.current = null;
+      root.scrollLeft = inner.current.offsetLeft + anchor.x * anchor.ratio - anchor.viewX;
+      root.scrollTop = inner.current.offsetTop + anchor.y * anchor.ratio - anchor.viewY;
       last.current = { top: root.scrollTop, height: root.scrollHeight };
     };
 
-    let pinch: { d0: number; m0: { x: number; y: number }; ox: number; oy: number; s0: number; ratio: number; mx: number; my: number } | null = null;
+    /** Cambia la escala y deja el ancla para aplicarla cuando React actualice el DOM. */
+    const zoomAt = (newScale: number, from: { ox: number; oy: number }, screen: { x: number; y: number }) => {
+      const old = useViewer.getState().scale;
+      const target = clamp(newScale);
+      const ratio = target / old;
+      el.style.transform = '';
+      el.style.willChange = '';
+      if (Math.abs(ratio - 1) < 0.001) return;
+      const rr = root.getBoundingClientRect();
+      pendingAnchor.current = {
+        x: from.ox,
+        y: from.oy,
+        viewX: screen.x - rr.left,
+        viewY: screen.y - rr.top,
+        ratio,
+      };
+      useViewer.getState().setScale(target);
+      // El estado de la escala llega primero al visor y después a cada PageView. Se aplica
+      // el ancla tras dos frames, cuando todas las páginas ya tienen el tamaño nuevo.
+      if (anchorFrame) cancelAnimationFrame(anchorFrame);
+      anchorFrame = requestAnimationFrame(() => {
+        anchorFrame = requestAnimationFrame(applyPendingAnchor);
+      });
+    };
 
-    const start = (e: TouchEvent) => {
-      if (e.touches.length !== 2) return;
+    const startPinch = (touches: TouchList) => {
       window.dispatchEvent(new Event('lumen:cancel-draw'));
       window.getSelection()?.removeAllRanges();
-      const m = mid(e.touches);
+      const m = mid(touches);
       const ir = el.getBoundingClientRect();
-      pinch = { d0: dist(e.touches), m0: m, ox: m.x - ir.left, oy: m.y - ir.top, s0: useViewer.getState().scale, ratio: 1, mx: m.x, my: m.y };
+      pinch = { d0: dist(touches), m0: m, ox: m.x - ir.left, oy: m.y - ir.top, s0: useViewer.getState().scale, ratio: 1, mx: m.x, my: m.y };
       el.style.transformOrigin = `${pinch.ox}px ${pinch.oy}px`;
       el.style.willChange = 'transform';
     };
 
-    const moveT = (e: TouchEvent) => {
-      if (!pinch || e.touches.length < 2) return;
-      e.preventDefault();
-      const m = mid(e.touches);
-      const raw = dist(e.touches) / pinch.d0;
-      const s = clamp(pinch.s0 * raw);
-      pinch.ratio = s / pinch.s0;
-      pinch.mx = m.x;
-      pinch.my = m.y;
-      el.style.transform = `translate(${m.x - pinch.m0.x}px, ${m.y - pinch.m0.y}px) scale(${pinch.ratio})`;
+    const cancelPinch = () => {
+      pinch = null;
+      el.style.transform = '';
+      el.style.willChange = '';
+      last.current = { top: root.scrollTop, height: root.scrollHeight };
     };
 
-    const end = (e: TouchEvent) => {
-      if (!pinch || e.touches.length >= 2) return;
+    const finishPinch = (cancelled: boolean) => {
       const p = pinch;
+      if (!p) return;
       pinch = null;
+      suppressClick();
       el.style.willChange = '';
+      if (cancelled) {
+        el.style.transform = '';
+        el.style.transformOrigin = '';
+        last.current = { top: root.scrollTop, height: root.scrollHeight };
+        return;
+      }
       if (Math.abs(p.ratio - 1) < 0.03) {
-        // Solo desplazamiento con dos dedos
+        // Solo desplazamiento con dos dedos.
         el.style.transform = '';
         root.scrollLeft -= p.mx - p.m0.x;
         root.scrollTop -= p.my - p.m0.y;
+        last.current = { top: root.scrollTop, height: root.scrollHeight };
         return;
       }
       zoomAt(p.s0 * p.ratio, { ox: p.ox, oy: p.oy }, { x: p.mx, y: p.my });
     };
 
-    /* Doble toque */
-    let lastTap = { t: 0, x: 0, y: 0 };
-    let down: { t: number; x: number; y: number } | null = null;
-    const tapStart = (e: TouchEvent) => {
-      down = e.touches.length === 1 ? { t: Date.now(), x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        clearTap();
+        suppressClick();
+        // Un tercer dedo (o un pellizco ya activo) cancela el gesto en lugar de dejar transformaciones a medias.
+        if (pinch || e.touches.length !== 2) cancelPinch();
+        else startPinch(e.touches);
+        return;
+      }
+      if (pinch || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      down = { id: t.identifier, t: now(), x: t.clientX, y: t.clientY };
     };
-    const tapEnd = (e: TouchEvent) => {
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (pinch) {
+        // Mientras quede un dedo del pellizco no se permite que el scroll nativo empiece a moverse.
+        if (e.cancelable) e.preventDefault();
+        if (e.touches.length !== 2) return;
+        const m = mid(e.touches);
+        const s = clamp(pinch.s0 * (dist(e.touches) / pinch.d0));
+        pinch.ratio = s / pinch.s0;
+        pinch.mx = m.x;
+        pinch.my = m.y;
+        el.style.transform = `translate(${m.x - pinch.m0.x}px, ${m.y - pinch.m0.y}px) scale(${pinch.ratio})`;
+        return;
+      }
+      if (!down || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (t.identifier !== down.id || Math.hypot(t.clientX - down.x, t.clientY - down.y) > 10) clearTap();
+    };
+
+    const onTouchEnd = (e: TouchEvent, cancelled = false) => {
+      if (pinch) {
+        if (cancelled) {
+          finishPinch(true);
+        } else if (e.touches.length === 0) {
+          // Se espera a que se levanten todos los dedos: así el dedo restante no inicia un scroll.
+          finishPinch(false);
+        }
+        return;
+      }
+      if (cancelled) {
+        clearTap();
+        return;
+      }
+      if (e.touches.length > 0) {
+        down = null;
+        return;
+      }
       const d = down;
       down = null;
       if (!d || e.changedTouches.length !== 1) return;
-      const t = e.changedTouches[0];
-      const now = Date.now();
-      if (now - d.t > 250 || Math.hypot(t.clientX - d.x, t.clientY - d.y) > 12) return;
+      const t = Array.from(e.changedTouches).find((touch) => touch.identifier === d.id) ?? e.changedTouches[0];
+      const ts = now();
+      if (ts - d.t > 250 || Math.hypot(t.clientX - d.x, t.clientY - d.y) > 12) return;
+
+      /* Doble toque */
       const prev = lastTap;
-      lastTap = { t: now, x: t.clientX, y: t.clientY };
-      if (now - prev.t > 320 || Math.hypot(t.clientX - prev.x, t.clientY - prev.y) > 40) return;
+      lastTap = { t: ts, x: t.clientX, y: t.clientY };
+      if (ts - prev.t > 320 || Math.hypot(t.clientX - prev.x, t.clientY - prev.y) > 40) return;
       lastTap = { t: 0, x: 0, y: 0 };
       if (DRAW.includes(useAnn.getState().tool) || useAnn.getState().editingId) return;
       const sel = window.getSelection();
@@ -180,10 +273,10 @@ export function ViewerPane() {
       if (v.fit === 'width') {
         const ir = el.getBoundingClientRect();
         zoomAt(v.scale * 2.2, { ox: t.clientX - ir.left, oy: t.clientY - ir.top }, { x: t.clientX, y: t.clientY });
-      } else {
-        v.setFit('width');
-      }
+      } else v.setFit('width');
     };
+
+    const onTouchCancel = (e: TouchEvent) => onTouchEnd(e, true);
 
     /* Ctrl + rueda (vista previa en escritorio) */
     const onWheel = (e: WheelEvent) => {
@@ -194,29 +287,31 @@ export function ViewerPane() {
       zoomAt(v.scale * Math.exp(-e.deltaY * 0.002), { ox: e.clientX - ir.left, oy: e.clientY - ir.top }, { x: e.clientX, y: e.clientY });
     };
 
-    root.addEventListener('touchstart', start, { passive: true });
-    root.addEventListener('touchmove', moveT, { passive: false });
-    root.addEventListener('touchend', end, { passive: true });
-    root.addEventListener('touchcancel', end, { passive: true });
-    root.addEventListener('touchstart', tapStart, { passive: true });
-    root.addEventListener('touchend', tapEnd, { passive: true });
+    root.addEventListener('touchstart', onTouchStart, { passive: true });
+    root.addEventListener('touchmove', onTouchMove, { passive: false });
+    root.addEventListener('touchend', onTouchEnd, { passive: true });
+    root.addEventListener('touchcancel', onTouchCancel, { passive: true });
     root.addEventListener('wheel', onWheel, { passive: false });
     return () => {
-      root.removeEventListener('touchstart', start);
-      root.removeEventListener('touchmove', moveT);
-      root.removeEventListener('touchend', end);
-      root.removeEventListener('touchcancel', end);
-      root.removeEventListener('touchstart', tapStart);
-      root.removeEventListener('touchend', tapEnd);
+      if (anchorFrame) cancelAnimationFrame(anchorFrame);
+      root.removeEventListener('touchstart', onTouchStart);
+      root.removeEventListener('touchmove', onTouchMove);
+      root.removeEventListener('touchend', onTouchEnd);
+      root.removeEventListener('touchcancel', onTouchCancel);
       root.removeEventListener('wheel', onWheel);
     };
   }, [root]);
 
   return (
-    <div ref={setRoot} className="viewer-scroll relative flex-1 overflow-auto bg-canvas" data-drawing={DRAW.includes(tool) ? 'true' : undefined}>
+    <div
+      ref={setRoot}
+      className="viewer-scroll relative flex-1 overflow-auto bg-canvas"
+      style={{ touchAction: 'pan-x pan-y' }}
+      data-drawing={DRAW.includes(tool) ? 'true' : undefined}
+    >
       <div ref={inner} className="relative mx-auto flex w-max min-w-full flex-col items-center" style={{ gap: PAGE.gap, padding: PAGE.padding }}>
         {Array.from({ length: numPages }, (_, i) => (
-          <PageView key={i} index={i} root={root} />
+          <PageView key={i} index={i} root={root} suppressClickUntil={suppressClickUntil} />
         ))}
       </div>
     </div>

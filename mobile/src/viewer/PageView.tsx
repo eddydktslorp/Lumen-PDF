@@ -113,7 +113,15 @@ function SearchLayer({ index, scale }: { index: number; scale: number }) {
 
 const TEXT_TOOLS = ['select', 'highlight', 'underline', 'strike'];
 
-export const PageView = memo(function PageView({ index, root }: { index: number; root: HTMLElement | null }) {
+export const PageView = memo(function PageView({
+  index,
+  root,
+  suppressClickUntil,
+}: {
+  index: number;
+  root: HTMLElement | null;
+  suppressClickUntil: { current: number };
+}) {
   const pdf = useDoc((s) => s.pdf);
   const version = useDoc((s) => s.version);
   const size = useDoc((s) => s.pageSizes[index]);
@@ -140,6 +148,7 @@ export const PageView = memo(function PageView({ index, root }: { index: number;
   // Toque: selecciona una anotación; sobre una ya seleccionada de texto/nota, la edita.
   // Toque en vacío (modo Leer): oculta/muestra las barras (modo inmersivo).
   const onClick = (e: React.MouseEvent) => {
+    if (performance.now() < suppressClickUntil.current) return;
     if (tool !== 'select') return;
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed) return;

@@ -17,15 +17,20 @@ interface SheetProps {
 export function Sheet({ title, onClose, children, footer, actions, size = 'auto', dim = true }: SheetProps) {
   const [dy, setDy] = useState(0);
   const start = useRef<{ y: number; t: number } | null>(null);
+  const pointer = useRef<number | null>(null);
 
   const down = (e: React.PointerEvent) => {
+    if (!e.isPrimary) return;
+    pointer.current = e.pointerId;
     start.current = { y: e.clientY, t: Date.now() };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const move = (e: React.PointerEvent) => {
-    if (start.current) setDy(Math.max(0, e.clientY - start.current.y));
+    if (start.current && e.pointerId === pointer.current) setDy(Math.max(0, e.clientY - start.current.y));
   };
-  const up = () => {
+  const up = (e: React.PointerEvent) => {
+    if (e.pointerId !== pointer.current) return;
+    pointer.current = null;
     const s = start.current;
     start.current = null;
     if (s && (dy > 110 || (dy > 40 && dy / Math.max(1, Date.now() - s.t) > 0.6))) onClose();

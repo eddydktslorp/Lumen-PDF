@@ -2,35 +2,41 @@
 
 Esta carpeta está reservada para los binarios compilados. Su contenido se ignora en Git salvo este README; los builds no deben versionarse.
 
-## Builds disponibles (25-12-2026)
+## Builds disponibles · versión 1.0.0 (25-12-2026)
 
 ```text
 artifacts/
 ├── pc/
-│   └── Lumen-PDF-0.1.0-portable.exe   83,65 MB  (87.715.149 bytes)
+│   └── Lumen-PDF-1.0.0-portable.exe   83,65 MB  (87.712.864 bytes)
 ├── mobile/
-│   └── Lumen-PDF-0.1.0-debug.apk      5,31 MB   (5.564.486 bytes)
+│   └── Lumen-PDF-1.0.0-debug.apk      5,31 MB   (5.565.065 bytes)
 ├── SHA256SUMS.txt
 └── README.md
 ```
 
 ### Escritorio · Windows x64 portable
 
-- Archivo: `pc/Lumen-PDF-0.1.0-portable.exe`
-- Versión de producto: `0.1.0`
-- SHA-256: `88b83cb306e7de2f22cbb2d84e29293dd525aa66e9f5941c35d646e7fae372bf`
+- Archivo: `pc/Lumen-PDF-1.0.0-portable.exe`
+- Versión de producto: `1.0.0`
+- SHA-256: `8d0f92fd9867332d1b36d7bda0cc2aee1c776a353095d89492bcff51aa752b4e`
 - `appId`: `com.lumenpdf.app`
 - No está firmado con un certificado de código: Windows puede mostrar el aviso habitual de SmartScreen.
 - No incluye `LumenThumb.dll`; las miniaturas nativas del Explorador siguen pendientes de compilación y prueba.
-- Prueba de arranque realizada sobre el paquete: la página carga con el puente `window.lumen`, `defaultApp.status()` responde y una lectura de ruta no autorizada es rechazada.
 
 ### Android · APK debug
 
-- Archivo: `mobile/Lumen-PDF-0.1.0-debug.apk`
-- Paquete: `com.lumenpdf.app`; `versionName 0.1.0`; `versionCode 101`.
+- Archivo: `mobile/Lumen-PDF-1.0.0-debug.apk`
+- Paquete: `com.lumenpdf.app`; `versionName 1.0.0`; `versionCode 10001`.
 - `minSdk 22`; `targetSdk 34`; `allowBackup=false`.
-- SHA-256: `434ed5966d2c33bc5cb97bec0bcf489de596b363fa5997e04bdb4a5dd632fd9e`
+- SHA-256: `2a3fd438dd86e91719ad863c397b0f411f9d68be2559398762a461943ffcb884`
 - Es un APK **debug** instalable para pruebas; no es una build firmada para Google Play.
+
+### Cambios de esta versión
+
+- El pellizco ya no se interpreta como un toque ni navega a otra página; la página permanece estable al aumentar o reducir el zoom.
+- Navegación y `scroll` del visor ya no se desvían por el ajuste automático de tamaño.
+- Se cancelan correctamente el dibujo, la selección y el arrastre de hojas cuando aparece un segundo dedo.
+- El doble toque de presentación se reinicia después de movimientos o pellizcos.
 
 ### Comprobación de integridad
 
@@ -60,8 +66,8 @@ npm run mobile:apk
 
 Después copia los resultados:
 
-- `desktop/release/Lumen-PDF-0.1.0-portable.exe` → `artifacts/pc/`
-- `mobile/android/app/build/outputs/apk/debug/app-debug.apk` → `artifacts/mobile/Lumen-PDF-0.1.0-debug.apk`
+- `desktop/release/Lumen-PDF-1.0.0-portable.exe` → `artifacts/pc/`
+- `mobile/android/app/build/outputs/apk/debug/app-debug.apk` → `artifacts/mobile/Lumen-PDF-1.0.0-debug.apk`
 
 Genera el archivo de comprobación desde la raíz:
 

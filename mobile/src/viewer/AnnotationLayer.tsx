@@ -158,6 +158,7 @@ export function AnnotationControls({ index, size }: { index: number; size: PageS
   const root = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const erasing = useRef(false);
+  const activePointer = useRef<number | null>(null);
   const moving = useRef<{ x: number; y: number; snap: boolean } | null>(null);
   const resizing = useRef<{ snap: boolean } | null>(null);
   const A = useAnn.getState;
@@ -165,7 +166,10 @@ export function AnnotationControls({ index, size }: { index: number; size: PageS
   /* Un segundo dedo (pellizco) cancela el trazo en curso */
   useEffect(() => {
     const cancel = () => {
+      activePointer.current = null;
       erasing.current = false;
+      moving.current = null;
+      resizing.current = null;
       setDraft(null);
     };
     window.addEventListener('lumen:cancel-draw', cancel);
@@ -185,6 +189,7 @@ export function AnnotationControls({ index, size }: { index: number; size: PageS
   /* ---------- Dibujo ---------- */
   const down = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!e.isPrimary) return; // el segundo dedo es de zoom/desplazamiento, no de dibujo
+    activePointer.current = e.pointerId;
     const p = toBase(e);
     const st = A().style;
     const capture = () => e.currentTarget.setPointerCapture(e.pointerId);
@@ -236,6 +241,7 @@ export function AnnotationControls({ index, size }: { index: number; size: PageS
   };
 
   const move = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!activePointer.current || e.pointerId !== activePointer.current) return;
     const p = toBase(e);
     if (erasing.current) return erase(p);
     setDraft((d) => {
@@ -248,7 +254,9 @@ export function AnnotationControls({ index, size }: { index: number; size: PageS
     });
   };
 
-  const up = () => {
+  const up = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerId !== activePointer.current) return;
+    activePointer.current = null;
     erasing.current = false;
     if (!draft) return;
     const st = A().style;
@@ -270,12 +278,13 @@ export function AnnotationControls({ index, size }: { index: number; size: PageS
   const showBox = sel && tool === 'select' && editingId !== sel.id;
 
   const boxDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!sel || !isMovable(sel)) return;
+    if (!e.isPrimary || !sel || !isMovable(sel)) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     moving.current = { x: e.clientX, y: e.clientY, snap: false };
   };
   const boxMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary) return;
     const m = moving.current;
     if (!m || !sel) return;
     const dx = (e.clientX - m.x) / scale;
@@ -290,11 +299,13 @@ export function AnnotationControls({ index, size }: { index: number; size: PageS
     m.y = e.clientY;
   };
   const resizeDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     resizing.current = { snap: false };
   };
   const resizeMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary) return;
     const r = resizing.current;
     if (!r || !sel) return;
     const p = toBase(e);

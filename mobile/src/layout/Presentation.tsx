@@ -199,6 +199,7 @@ export function Presentation() {
       onTouchStart={(e) => {
         const st = g.current;
         if (e.touches.length >= 2) {
+          lastTap.current = { t: 0, x: 0, y: 0 };
           const [a, b] = [e.touches[0], e.touches[1]];
           st.mode = 'pinch';
           st.pinched = true;
@@ -243,7 +244,10 @@ export function Presentation() {
         if (st.mode === 'single' && e.touches.length === 1) {
           const dx = e.touches[0].clientX - st.x0;
           const dy = e.touches[0].clientY - st.y0;
-          if (Math.abs(dx) > 10 || Math.abs(dy) > 10) st.moved = true;
+          if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+            st.moved = true;
+            lastTap.current = { t: 0, x: 0, y: 0 };
+          }
           if (zr.current.z > 1.02) {
             zr.current.tx = st.tx0 + dx;
             zr.current.ty = st.ty0 + dy;
@@ -257,6 +261,7 @@ export function Presentation() {
         if (e.touches.length > 0) return; // quedan dedos: se espera a que se levanten todos
         if (st.mode === 'pinch' || st.pinched) {
           st.mode = 'none';
+          lastTap.current = { t: 0, x: 0, y: 0 };
           if (zr.current.z < 1.05) resetZoom();
           else {
             clampT();
@@ -304,6 +309,12 @@ export function Presentation() {
           step(-1);
         } else if (controls) hideControls();
         else showControls();
+      }}
+      onTouchCancel={() => {
+        const st = g.current;
+        st.mode = 'none';
+        st.pinched = false;
+        lastTap.current = { t: 0, x: 0, y: 0 };
       }}
     >
       <div ref={stage} className="relative bg-white will-change-transform" style={{ width: dim?.w ?? 0, height: dim?.h ?? 0 }}>

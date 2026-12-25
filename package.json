@@ -1,6 +1,6 @@
 {
   "name": "lumen-pdf-repository",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Lumen PDF — repositorio con las aplicaciones de escritorio (Electron) y Android (Capacitor)",
   "author": "eddydktslorp",
