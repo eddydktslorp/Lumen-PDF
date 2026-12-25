@@ -9,7 +9,7 @@ artifacts/
 ├── pc/
 │   └── Lumen-PDF-1.0.0-portable.exe   83,65 MB  (87.712.864 bytes)
 ├── mobile/
-│   └── Lumen-PDF-1.0.0-debug.apk      5,31 MB   (5.565.387 bytes)
+│   └── Lumen-PDF-1.0.0-debug.apk      5,31 MB   (5.565.849 bytes)
 ├── SHA256SUMS.txt
 └── README.md
 ```
@@ -28,16 +28,19 @@ artifacts/
 - Archivo: `mobile/Lumen-PDF-1.0.0-debug.apk`
 - Paquete: `com.lumenpdf.app`; `versionName 1.0.0`; `versionCode 10001`.
 - `minSdk 22`; `targetSdk 34`; `allowBackup=false`.
-- SHA-256: `797f7ab8a3ac7c6dc878c374fcb4efb6cf524a1852f40c629f7201e0a30f96ec`
+- SHA-256: `2170316bda10f32feefe99a8ba35c5026090a48f06264a4522f9c24c93959230`
 - Es un APK **debug** instalable para pruebas; no es una build firmada para Google Play.
 
 ### Cambios de esta versión
 
 - **Bloqueo de descarga durante el pellizco:** mientras hay dos dedos activos ninguna página se desmonta, aunque el gesto dure varios segundos o la transformación la saque temporalmente del viewport. Al soltar se recalcula la visibilidad y se liberan solo las páginas realmente alejadas.
 - **Las páginas visibles ya no se quedan en blanco al pellizcar:** si el `IntersectionObserver` las marca fuera de vista durante la transformación del gesto, su canvas se conserva (histéresis de 1,4 s) y se vuelve a comprobar la visibilidad al asentar el visor.
+- **Zoom sin saltos de página:** el ancla espera a que la altura real del contenedor confirme la nueva escala, bloquea el cambio de página por el scroll provisional y recalcula la página en el frame siguiente; el scroll normal se reanuda al soltar.
+- **Renderizado serializado y priorizado:** `pdf.js` dibuja un canvas a la vez, empieza por la página visible y renderiza el texto después; al asentar el zoom se descartan las páginas que quedaron fuera del margen.
 - **Carga de páginas prioritaria:** la hidratación de tamaños ya no lanza 32 peticiones al abrir; espera 700 ms y procesa lotes de 8 con pausas, dejando libre a `pdf.js` para dibujar las primeras páginas.
 - En una prueba con un PDF de 24 páginas, la primera página estuvo dibujada en ~0,30 s y la segunda en ~0,31 s.
-- El canvas se limita a 2560 px de lado y ~4 MP: el zoom 4× se redibujó en ~60 ms en la misma prueba, sin disparar la memoria.
+- El canvas se limita a 2400 px de lado y ~3 MP para que el zoom alto no dispare la memoria ni el coste de rasterizado.
+- En una prueba con 112 páginas y CPU simulada 4× más lenta, el pellizco de entrada y salida mantuvo la página 8, el scroll normal siguió actualizando la página y las tareas largas del pellizco de entrada bajaron de 11 a 1.
 - El pellizco ya no se interpreta como un toque ni navega a otra página; la página permanece estable al aumentar o reducir el zoom.
 - Navegación y `scroll` del visor ya no se desvían por el ajuste automático de tamaño.
 - Se cancelan correctamente el dibujo, la selección y el arrastre de hojas cuando aparece un segundo dedo.

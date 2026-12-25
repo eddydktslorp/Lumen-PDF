@@ -46,10 +46,21 @@ export function useNear(ref: RefObject<HTMLElement>, root: HTMLElement | null, m
     io.observe(el);
     // No esperar al primer callback del observer ni a que se recupere tras el zoom.
     revealIfClose();
-    window.addEventListener('lumen:viewer-settled', revealIfClose);
+    const onSettled = () => {
+      if (root.dataset.gesture === '1') {
+        revealIfClose();
+        return;
+      }
+      if (inRange()) revealIfClose();
+      else {
+        window.clearTimeout(timer);
+        setNear(false);
+      }
+    };
+    window.addEventListener('lumen:viewer-settled', onSettled);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener('lumen:viewer-settled', revealIfClose);
+      window.removeEventListener('lumen:viewer-settled', onSettled);
       io.disconnect();
     };
   }, [ref, root, margin, lingerMs]);

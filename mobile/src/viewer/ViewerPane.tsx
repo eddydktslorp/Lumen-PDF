@@ -40,6 +40,8 @@ export function ViewerPane() {
   const pendingAnchor = useRef<ZoomAnchor | null>(null);
   /** Evita que el click sintetizado tras un pellizco active la página. */
   const suppressClickUntil = useRef(0);
+  /** Durante el cambio de zoom el scroll provisional no debe cambiar la página actual. */
+  const zoomLock = useRef(false);
 
   useMarkupFromSelection();
 
@@ -75,20 +77,25 @@ export function ViewerPane() {
   useEffect(() => {
     if (!root) return;
     let raf = 0;
+    const syncPageFromScroll = () => {
+      const kids = inner.current?.children;
+      if (!kids) return;
+      const threshold = root.scrollTop + root.clientHeight * 0.35;
+      let cur = 1;
+      for (let i = 0; i < kids.length; i++) {
+        if ((kids[i] as HTMLElement).offsetTop <= threshold) cur = i + 1;
+        else break;
+      }
+      useViewer.getState().setPageFromScroll(cur);
+    };
     const onScroll = () => {
+      if (zoomLock.current) return;
       last.current = { top: root.scrollTop, height: root.scrollHeight };
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
-        const kids = inner.current?.children;
-        if (!kids) return;
-        const threshold = root.scrollTop + root.clientHeight * 0.35;
-        let cur = 1;
-        for (let i = 0; i < kids.length; i++) {
-          if ((kids[i] as HTMLElement).offsetTop <= threshold) cur = i + 1;
-          else break;
-        }
-        useViewer.getState().setPageFromScroll(cur);
+        if (zoomLock.current) return;
+        syncPageFromScroll();
       });
     };
     root.addEventListener('scroll', onScroll, { passive: true });
@@ -122,6 +129,7 @@ export function ViewerPane() {
     let down: { id: number; t: number; x: number; y: number } | null = null;
     let lastTap = { t: 0, x: 0, y: 0 };
     let anchorFrame = 0;
+    let anchorWaitStart = 0;
 
     const clearTap = () => {
       down = null;
@@ -134,22 +142,44 @@ export function ViewerPane() {
     const applyPendingAnchor = () => {
       anchorFrame = 0;
       const anchor = pendingAnchor.current;
-      if (!anchor || !inner.current) return;
+      if (!anchor || !inner.current) {
+        zoomLock.current = false;
+        return;
+      }
+      // No fijar el scroll hasta que los PageView hayan aplicado la nueva escala.
+      // Con documentos grandes o CPU lenta, React puede tardar más de dos frames.
+      const sizes = useDoc.getState().pageSizes;
+      const targetScale = useViewer.getState().scale;
+      const expectedHeight =
+        PAGE.padding * 2 +
+        sizes.reduce((total, pageSize) => total + pageSize.h * targetScale, 0) +
+        PAGE.gap * Math.max(0, sizes.length - 1);
+      const layoutReady = Math.abs(inner.current.scrollHeight - expectedHeight) <= 2;
+      if (!layoutReady && now() - anchorWaitStart < 2000) {
+        anchorFrame = requestAnimationFrame(applyPendingAnchor);
+        return;
+      }
       pendingAnchor.current = null;
+      void root.scrollHeight;
       root.scrollLeft = inner.current.offsetLeft + anchor.x * anchor.ratio - anchor.viewX;
       root.scrollTop = inner.current.offsetTop + anchor.y * anchor.ratio - anchor.viewY;
       last.current = { top: root.scrollTop, height: root.scrollHeight };
+      zoomLock.current = false;
+      // Recalcular la página en el siguiente frame, con el layout ya asentado.
+      root.dispatchEvent(new Event('scroll'));
       notifySettled();
     };
 
     /** Cambia la escala y deja el ancla para aplicarla cuando React actualice el DOM. */
-    const zoomAt = (newScale: number, from: { ox: number; oy: number }, screen: { x: number; y: number }) => {
+    const zoomAt = (newScale: number, from: { ox: number; oy: number }, screen: { x: number; y: number }): boolean => {
       const old = useViewer.getState().scale;
       const target = clamp(newScale);
       const ratio = target / old;
       el.style.transform = '';
       el.style.willChange = '';
-      if (Math.abs(ratio - 1) < 0.001) return;
+      if (Math.abs(ratio - 1) < 0.001) return false;
+      zoomLock.current = true;
+      anchorWaitStart = now();
       const rr = root.getBoundingClientRect();
       pendingAnchor.current = {
         x: from.ox,
@@ -160,17 +190,18 @@ export function ViewerPane() {
       };
       useViewer.getState().setScale(target);
       // El estado de la escala llega primero al visor y después a cada PageView. Se aplica
-      // el ancla tras dos frames, cuando todas las páginas ya tienen el tamaño nuevo.
+      // el ancla en cuanto el DOM confirma el tamaño nuevo de las páginas.
       if (anchorFrame) cancelAnimationFrame(anchorFrame);
-      anchorFrame = requestAnimationFrame(() => {
-        anchorFrame = requestAnimationFrame(applyPendingAnchor);
-      });
+      anchorFrame = requestAnimationFrame(applyPendingAnchor);
+      return true;
     };
 
     const startPinch = (touches: TouchList) => {
       // Mientras dure el gesto no se descarga ninguna página: la transformación CSS
       // puede sacarla temporalmente del viewport y no debe perderse su canvas.
       root.dataset.gesture = '1';
+      // La transformación también puede alterar el scroll provisional: no cambiar de página.
+      zoomLock.current = true;
       window.dispatchEvent(new Event('lumen:cancel-draw'));
       window.getSelection()?.removeAllRanges();
       const m = mid(touches);
@@ -183,9 +214,11 @@ export function ViewerPane() {
     const cancelPinch = () => {
       pinch = null;
       delete root.dataset.gesture;
+      zoomLock.current = false;
       el.style.transform = '';
       el.style.willChange = '';
       last.current = { top: root.scrollTop, height: root.scrollHeight };
+      root.dispatchEvent(new Event('scroll'));
       requestAnimationFrame(notifySettled);
     };
 
@@ -199,7 +232,9 @@ export function ViewerPane() {
       if (cancelled) {
         el.style.transform = '';
         el.style.transformOrigin = '';
+        zoomLock.current = false;
         last.current = { top: root.scrollTop, height: root.scrollHeight };
+        root.dispatchEvent(new Event('scroll'));
         requestAnimationFrame(notifySettled);
         return;
       }
@@ -208,11 +243,17 @@ export function ViewerPane() {
         el.style.transform = '';
         root.scrollLeft -= p.mx - p.m0.x;
         root.scrollTop -= p.my - p.m0.y;
+        zoomLock.current = false;
         last.current = { top: root.scrollTop, height: root.scrollHeight };
+        root.dispatchEvent(new Event('scroll'));
         requestAnimationFrame(notifySettled);
         return;
       }
-      zoomAt(p.s0 * p.ratio, { ox: p.ox, oy: p.oy }, { x: p.mx, y: p.my });
+      if (!zoomAt(p.s0 * p.ratio, { ox: p.ox, oy: p.oy }, { x: p.mx, y: p.my })) {
+        zoomLock.current = false;
+        root.dispatchEvent(new Event('scroll'));
+        requestAnimationFrame(notifySettled);
+      }
     };
 
     const onTouchStart = (e: TouchEvent) => {
@@ -316,12 +357,12 @@ export function ViewerPane() {
 
   return (
     <div
-      ref={setRoot}
-      className="viewer-scroll relative flex-1 overflow-auto bg-canvas"
-      style={{ touchAction: 'pan-x pan-y' }}
+        ref={setRoot}
+        className="viewer-scroll relative flex-1 overflow-auto bg-canvas"
+        style={{ touchAction: 'pan-x pan-y', overflowAnchor: 'none' }}
       data-drawing={DRAW.includes(tool) ? 'true' : undefined}
     >
-      <div ref={inner} className="relative mx-auto flex w-max min-w-full flex-col items-center" style={{ gap: PAGE.gap, padding: PAGE.padding }}>
+      <div ref={inner} className="relative mx-auto flex w-max min-w-full flex-col items-center" style={{ gap: PAGE.gap, padding: PAGE.padding, overflowAnchor: 'none' }}>
         {Array.from({ length: numPages }, (_, i) => (
           <PageView key={i} index={i} root={root} suppressClickUntil={suppressClickUntil} />
         ))}

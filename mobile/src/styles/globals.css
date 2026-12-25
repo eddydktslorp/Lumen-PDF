@@ -210,7 +210,8 @@
 .sheet-handle { width: 36px; height: 4px; border-radius: 999px; background: rgb(var(--c-border-strong)); }
 
 /* Visor: el navegador no hace zoom por su cuenta; lo hacemos nosotros (pellizco) */
-.viewer-scroll { touch-action: pan-x pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.viewer-scroll { touch-action: pan-x pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; overflow-anchor: none; }
+.viewer-scroll * { overflow-anchor: none; }
 .viewer-scroll::-webkit-scrollbar { display: none; }
 .draw-mode .viewer-scroll { touch-action: none; }
 

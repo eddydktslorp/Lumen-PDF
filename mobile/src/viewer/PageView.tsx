@@ -21,42 +21,77 @@ interface LayerProps {
 }
 
 /* Límites de memoria para que el zoom alto no dispare el coste de rasterizado en móvil. */
-const MAX_CANVAS_SIDE = 2560;
-const MAX_CANVAS_PIXELS = 4_000_000;
+const MAX_CANVAS_SIDE = 2400;
+const MAX_CANVAS_PIXELS = 3_000_000;
+
+/* pdf.js es costoso en móvil. Una sola tarea a la vez evita que un pellizco dispare
+ * varios rasterizados de 4 MP simultáneos y congele el hilo principal. La página
+ * actual se atiende primero; el textLayer va después de todos los canvas cercanos. */
+interface RenderJob {
+  priority: number;
+  run: () => Promise<void>;
+}
+const renderQueue: RenderJob[] = [];
+let activeRenders = 0;
+const MAX_ACTIVE_RENDERS = 1;
+function pumpRenderQueue() {
+  if (activeRenders >= MAX_ACTIVE_RENDERS) return;
+  const job = renderQueue.shift();
+  if (!job) return;
+  activeRenders++;
+  void Promise.resolve().then(job.run).catch(() => {}).finally(() => {
+    activeRenders--;
+    pumpRenderQueue();
+  });
+}
+function enqueueRender(priority: number, run: () => Promise<void>) {
+  renderQueue.push({ priority, run });
+  renderQueue.sort((a, b) => a.priority - b.priority);
+  pumpRenderQueue();
+}
 
 function CanvasLayer({ pdf, version, index, scale, invert }: LayerProps & { invert: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const seen = useRef(false);
   useEffect(() => {
     let cancelled = false;
     let task: { cancel: () => void } | null = null;
+    const isRescale = seen.current;
+    seen.current = true;
     const t = setTimeout(async () => {
-      try {
-        const page = await pdf.getPage(index + 1);
+      if (cancelled) return;
+      const current = useViewer.getState().page;
+      enqueueRender(Math.abs(index + 1 - current), async () => {
         if (cancelled) return;
-        const base = page.getViewport({ scale: 1 });
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const renderScale = Math.min(
-          scale * dpr,
-          MAX_CANVAS_SIDE / Math.max(base.width, base.height),
-          Math.sqrt(MAX_CANVAS_PIXELS / (base.width * base.height)),
-        );
-        const vp = page.getViewport({ scale: renderScale });
-        // Se dibuja fuera de pantalla y luego se copia: evita el parpadeo al hacer zoom
-        const off = document.createElement('canvas');
-        off.width = Math.max(1, Math.floor(vp.width));
-        off.height = Math.max(1, Math.floor(vp.height));
-        const rt = page.render({ canvasContext: off.getContext('2d')!, viewport: vp });
-        task = rt;
-        await rt.promise;
-        const c = ref.current;
-        if (cancelled || !c) return;
-        c.width = off.width;
-        c.height = off.height;
-        c.getContext('2d')!.drawImage(off, 0, 0);
-      } catch {
-        /* render cancelado o documento reemplazado */
-      }
-    }, 0);
+        try {
+          const page = await pdf.getPage(index + 1);
+          if (cancelled) return;
+          const base = page.getViewport({ scale: 1 });
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const renderScale = Math.min(
+            scale * dpr,
+            MAX_CANVAS_SIDE / Math.max(base.width, base.height),
+            Math.sqrt(MAX_CANVAS_PIXELS / (base.width * base.height)),
+          );
+          const vp = page.getViewport({ scale: renderScale });
+          // Se dibuja fuera de pantalla y luego se copia: evita el parpadeo al hacer zoom
+          const off = document.createElement('canvas');
+          off.width = Math.max(1, Math.floor(vp.width));
+          off.height = Math.max(1, Math.floor(vp.height));
+          const rt = page.render({ canvasContext: off.getContext('2d')!, viewport: vp });
+          task = rt;
+          await rt.promise;
+          task = null;
+          const c = ref.current;
+          if (cancelled || !c) return;
+          c.width = off.width;
+          c.height = off.height;
+          c.getContext('2d')!.drawImage(off, 0, 0);
+        } catch {
+          /* render cancelado o documento reemplazado */
+        }
+      });
+    }, isRescale ? 120 : 0);
     return () => {
       cancelled = true;
       clearTimeout(t);
@@ -69,21 +104,29 @@ function CanvasLayer({ pdf, version, index, scale, invert }: LayerProps & { inve
 
 function TextLayerView({ pdf, version, index, scale, interactive }: LayerProps & { interactive: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const seen = useRef(false);
   useEffect(() => {
     let cancelled = false;
     let layer: InstanceType<typeof pdfjs.TextLayer> | null = null;
+    const isRescale = seen.current;
+    seen.current = true;
     const t = setTimeout(async () => {
-      try {
-        const page = await pdf.getPage(index + 1);
-        const el = ref.current;
-        if (cancelled || !el) return;
-        el.replaceChildren();
-        layer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: el, viewport: page.getViewport({ scale }) });
-        await layer.render();
-      } catch {
-        /* cancelado */
-      }
-    }, 80);
+      if (cancelled) return;
+      const current = useViewer.getState().page;
+      enqueueRender(1000 + Math.abs(index + 1 - current), async () => {
+        if (cancelled) return;
+        try {
+          const page = await pdf.getPage(index + 1);
+          const el = ref.current;
+          if (cancelled || !el) return;
+          el.replaceChildren();
+          layer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: el, viewport: page.getViewport({ scale }) });
+          await layer.render();
+        } catch {
+          /* cancelado */
+        }
+      });
+    }, isRescale ? 200 : 80);
     return () => {
       cancelled = true;
       clearTimeout(t);
