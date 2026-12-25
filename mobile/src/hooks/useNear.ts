@@ -1,14 +1,44 @@
 import { useEffect, useState, type RefObject } from 'react';
 
-/** true cuando el elemento está cerca del área visible del contenedor `root` (para dibujar páginas bajo demanda) */
-export function useNear(ref: RefObject<HTMLElement>, root: HTMLElement | null, margin = '700px 0px') {
+/**
+ * true cuando el elemento está cerca del área visible del contenedor `root`.
+ * Al salir del margen se mantiene true durante `lingerMs`: durante un pellizco la
+ * transformación temporal puede sacar la página del viewport y no queremos desmontar
+ * su canvas (se vería el número de página en blanco mientras se vuelve a renderizar).
+ */
+export function useNear(ref: RefObject<HTMLElement>, root: HTMLElement | null, margin = '700px 0px', lingerMs = 1400) {
   const [near, setNear] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el || !root) return;
-    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root, rootMargin: margin });
+    let timer = 0;
+    const marginPx = Number.parseFloat(margin) || 0;
+    const revealIfClose = () => {
+      const box = el.getBoundingClientRect();
+      const view = root.getBoundingClientRect();
+      if (box.bottom >= view.top - marginPx && box.top <= view.bottom + marginPx) {
+        window.clearTimeout(timer);
+        setNear(true);
+      }
+    };
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        window.clearTimeout(timer);
+        setNear(true);
+      } else {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => setNear(false), lingerMs);
+      }
+    }, { root, rootMargin: margin });
     io.observe(el);
-    return () => io.disconnect();
-  }, [ref, root, margin]);
+    // No esperar al primer callback del observer ni a que se recupere tras el zoom.
+    revealIfClose();
+    window.addEventListener('lumen:viewer-settled', revealIfClose);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('lumen:viewer-settled', revealIfClose);
+      io.disconnect();
+    };
+  }, [ref, root, margin, lingerMs]);
   return near;
 }

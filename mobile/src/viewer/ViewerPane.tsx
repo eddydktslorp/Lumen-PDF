@@ -105,6 +105,7 @@ export function ViewerPane() {
     const el = inner.current.children[st.page - 1] as HTMLElement | undefined;
     if (!el) return;
     root.scrollTop = el.offsetTop + (st.scrollY ? Math.max(0, st.scrollY * st.scale - 120) : -PAGE.padding / 2);
+    window.dispatchEvent(new Event('lumen:viewer-settled'));
   }, [nonce, root]);
 
   /* ------------------------------ Gestos ------------------------------ */
@@ -137,6 +138,7 @@ export function ViewerPane() {
       root.scrollLeft = inner.current.offsetLeft + anchor.x * anchor.ratio - anchor.viewX;
       root.scrollTop = inner.current.offsetTop + anchor.y * anchor.ratio - anchor.viewY;
       last.current = { top: root.scrollTop, height: root.scrollHeight };
+      window.dispatchEvent(new Event('lumen:viewer-settled'));
     };
 
     /** Cambia la escala y deja el ancla para aplicarla cuando React actualice el DOM. */
