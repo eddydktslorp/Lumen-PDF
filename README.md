@@ -97,4 +97,6 @@ Los scripts son únicamente envoltorios: cada app se puede usar directamente des
 
 ## Licencia
 
-© 2026 eddydktslorp. Todos los derechos reservados.
+© 2026 **eddydktslorp**. El código original de Lumen PDF se distribuye bajo la [PolyForm Noncommercial License 1.0.0](LICENSE). Puedes usar, copiar, modificar y redistribuir el proyecto sin coste para fines no comerciales, siempre que conserves el aviso de autoría (`Required Notice`) y la licencia. El uso comercial no está permitido. Es una licencia de código disponible, no una licencia de código abierto aprobada por la OSI.
+
+Las dependencias y recursos de terceros conservan sus propias licencias.

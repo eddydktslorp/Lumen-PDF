@@ -4,6 +4,7 @@
   "private": true,
   "description": "Lumen PDF — visor y editor de PDF para Android",
   "author": "eddydktslorp",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",

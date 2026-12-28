@@ -4,6 +4,7 @@
   "private": true,
   "description": "Lumen PDF — repositorio con las aplicaciones de escritorio (Electron) y Android (Capacitor)",
   "author": "eddydktslorp",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "engines": {
     "node": ">=18"
   },

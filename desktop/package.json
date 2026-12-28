@@ -4,6 +4,7 @@
   "private": true,
   "description": "Lumen PDF — visor y editor de PDF de escritorio",
   "author": "eddydktslorp",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
