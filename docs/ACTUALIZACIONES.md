@@ -24,7 +24,9 @@ Cada entrada tiene `asset` (solo el nombre del archivo), `url`, `size` (bytes) y
 
 ## Generar el manifiesto
 
-Desde la raíz, después de sustituir los dos artefactos en `artifacts/`:
+Desde la raíz, `npm run desktop:portable` y `npm run mobile:apk` copian su salida a `artifacts/` y regeneran automáticamente `updates/latest.json`, su copia en `artifacts/latest.json` y `artifacts/SHA256SUMS.txt`. El manifiesto necesita los dos artefactos en `artifacts/`; ejecuta ambos comandos antes de publicar.
+
+Para recalcularlos a partir de los artefactos ya existentes:
 
 ```bash
 npm run release:manifest -- --released-at 2027-01-02T00:30:00Z
@@ -37,12 +39,12 @@ Por defecto usa:
 - `updates/notas-<versión>.txt`
 - la versión de `package.json` (se verifica que coincida con `desktop/package.json` y `mobile/package.json`)
 
-El script calcula tamaños y SHA-256 reales, valida el manifest con el mismo núcleo que usa la app y escribe `updates/latest.json` y una copia en `artifacts/latest.json`. Puedes indicar rutas alternativas con `--windows`, `--android`, `--notes`, `--released-at`.
+El script calcula tamaños y SHA-256 reales, valida el manifest con el mismo núcleo que usa la app y escribe `updates/latest.json`, una copia en `artifacts/latest.json` y las sumas de verificación de ambos binarios y del manifiesto. Puedes indicar rutas alternativas con `--windows`, `--android`, `--notes`, `--released-at`; `--copy windows` o `--copy android` copian la salida empaquetada antes de generar los metadatos.
 
 ## Publicar una actualización
 
-1. Ejecuta las pruebas y compila ambos artefactos para la versión estable.
-2. Regenera `updates/latest.json` con el script anterior.
+1. Ejecuta las pruebas y compila ambos artefactos para la versión estable con `npm run desktop:portable` y `npm run mobile:apk`; esos comandos copian los binarios y regeneran el manifiesto.
+2. Si reemplazaste archivos a mano, ejecuta `npm run release:manifest` para recalcular el manifiesto y las sumas.
 3. Haz commit y push de los cambios, incluido el manifiesto y las notas.
 4. Actualiza la release existente de la misma versión (`v1.0.0`): conserva el tag y sustituye los assets por los builds nuevos y `latest.json`. Sube también el APK debug y el portable con el mismo nombre que enlaza el manifiesto.
 5. Comprueba que `https://github.com/eddydktslorp/Lumen-PDF/releases/latest/download/latest.json` y la URL equivalente del APK respondan 200, y que los SHA-256 del manifiesto coincidan con los archivos publicados.

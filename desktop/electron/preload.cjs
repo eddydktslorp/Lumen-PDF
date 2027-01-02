@@ -14,6 +14,10 @@ contextBridge.exposeInMainWorld('lumen', {
   writePath: (p, data) => ipcRenderer.invoke('write-path', p, data),
   saveDownload: (name, data) => ipcRenderer.invoke('save-download', name, data),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
+  autoStart: {
+    get: () => ipcRenderer.invoke('auto-start-get'),
+    set: (value) => ipcRenderer.invoke('auto-start-set', value),
+  },
   printers: () => ipcRenderer.invoke('list-printers'),
   printJob: (job) => ipcRenderer.invoke('print-job', job),
   onOpenPath: (cb) => subscribe('open-path', cb),

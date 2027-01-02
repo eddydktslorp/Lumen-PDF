@@ -3,7 +3,7 @@
    Uso: npm run release:manifest -- [--released-at ISO] [--windows ruta] [--android ruta] [--notes ruta] */
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import updaterCore from '../desktop/electron/updater-core.cjs';
@@ -56,6 +56,21 @@ const android = path.resolve(
   argument('android', path.join(root, 'artifacts', 'mobile', `Lumen-PDF-${version}-debug.apk`)),
 );
 
+const copyTarget = argument('copy', null);
+if (copyTarget !== null) {
+  const sources = {
+    windows: path.join(root, 'desktop', 'release', `Lumen-PDF-${version}-portable.exe`),
+    android: path.join(root, 'mobile', 'android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk'),
+  };
+  const destinations = { windows, android };
+  if (!Object.hasOwn(sources, copyTarget)) fail(`--copy debe ser windows o android, no: ${copyTarget}`);
+  const source = sources[copyTarget];
+  if (!existsSync(source)) fail(`no existe la salida recién empaquetada: ${source}`);
+  mkdirSync(path.dirname(destinations[copyTarget]), { recursive: true });
+  copyFileSync(source, destinations[copyTarget]);
+  console.log(`[manifest] copiado ${source} → ${destinations[copyTarget]}`);
+}
+
 function platform(file, mode) {
   if (!existsSync(file)) fail(`no existe el artefacto: ${file}`);
   const stats = statSync(file);
@@ -91,8 +106,14 @@ mkdirSync(updatesDir, { recursive: true });
 mkdirSync(artifactsDir, { recursive: true });
 writeFileSync(path.join(updatesDir, 'latest.json'), output);
 writeFileSync(path.join(artifactsDir, 'latest.json'), output);
+const sums = [
+  `${sha256(windows)}  pc/${path.basename(windows)}`,
+  `${sha256(android)}  mobile/${path.basename(android)}`,
+  `${createHash('sha256').update(output).digest('hex')}  latest.json`,
+].join('\n');
+writeFileSync(path.join(artifactsDir, 'SHA256SUMS.txt'), `${sums}\n`);
 
-console.log(`[manifest] versión ${version} → updates/latest.json y artifacts/latest.json`);
+console.log(`[manifest] versión ${version} → updates/latest.json, artifacts/latest.json y artifacts/SHA256SUMS.txt`);
 for (const [name, entry] of Object.entries(manifest.platforms)) {
   console.log(`[manifest] ${name}: ${entry.asset} (${entry.size} bytes) ${entry.sha256}`);
 }

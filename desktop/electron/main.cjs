@@ -1,9 +1,9 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, Tray, nativeImage } = require('electron');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { execFile, spawn } = require('node:child_process');
+const { execFile, execFileSync, spawn } = require('node:child_process');
 const { Readable, Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { OWNER_REPO, validateManifest, isNewer, selectPlatform } = require('./updater-core.cjs');
@@ -17,8 +17,10 @@ const THUMB_CLSID = '{7B1C6E3A-2D41-4B8E-9C55-5A3F0E8D1A42}'; // debe coincidir 
 const THUMB_HANDLER_IID = '{e357fccd-a995-4576-b01f-234630154e96}'; // IThumbnailProvider
 
 let win = null;
+let tray = null;
 let pendingPath = process.argv.find((a, i) => i > 0 && /\.pdf$/i.test(a)) ?? null;
 let allowClose = false;
+const launchedHidden = process.argv.includes('--hidden');
 const readablePaths = new Map();
 const writablePaths = new Set();
 const pathKey = (p) => (IS_WIN ? path.resolve(p).toLowerCase() : path.resolve(p));
@@ -60,6 +62,88 @@ function writeSettings(patch) {
   return next;
 }
 
+function startupExecutable() {
+  // En el portable, execPath apunta a la extracción temporal; el inicio debe usar el .exe original.
+  return process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+}
+
+function autoStartSupported() {
+  return app.isPackaged && process.platform === 'win32';
+}
+
+const AUTO_START_REG_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+const AUTO_START_NAME = 'Lumen PDF';
+const startupFolder = () => path.join(
+  app.getPath('appData'),
+  'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup',
+);
+const startupLauncher = () => path.join(startupFolder(), 'Lumen PDF.vbs');
+
+function removeStartupLauncher() {
+  try {
+    fsSync.rmSync(startupLauncher(), { force: true });
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
+}
+
+function writeStartupLauncher(hidden) {
+  // Respaldo cuando Windows bloquea HKCU\...\Run (por ejemplo, por política).
+  // El lanzador usa el .exe original del portable, no la extracción temporal.
+  const exe = startupExecutable().replace(/"/g, '');
+  const args = hidden ? ' --hidden' : '';
+  const script = [
+    'Set shell = CreateObject("WScript.Shell")',
+    `shell.Run Chr(34) & "${exe}" & Chr(34)${args ? ` & "${args}"` : ''}, ${hidden ? 0 : 1}, False`,
+    '',
+  ].join('\r\n');
+  fsSync.mkdirSync(startupFolder(), { recursive: true });
+  fsSync.writeFileSync(startupLauncher(), `\uFEFF${script}`, 'utf16le');
+}
+
+function applyAutoStart(enabled, hidden) {
+  if (!autoStartSupported()) return;
+  let registryUpdated = false;
+  try {
+    if (enabled) {
+      const command = `"${startupExecutable()}"${hidden ? ' --hidden' : ''}`;
+      execFileSync(
+        'reg.exe',
+        ['add', AUTO_START_REG_KEY, '/v', AUTO_START_NAME, '/t', 'REG_SZ', '/d', command, '/f'],
+        { windowsHide: true, encoding: 'utf8' },
+      );
+    } else {
+      try {
+        execFileSync('reg.exe', ['delete', AUTO_START_REG_KEY, '/v', AUTO_START_NAME, '/f'], {
+          windowsHide: true,
+          stdio: 'ignore',
+        });
+      } catch {
+        /* La entrada ya no existe: desactivar es idempotente. */
+      }
+    }
+    registryUpdated = true;
+  } catch (error) {
+    console.warn('El registro de inicio no está disponible; se intentará con la carpeta Inicio:', error?.message || error);
+  }
+  try {
+    if (enabled && !registryUpdated) writeStartupLauncher(hidden);
+    else removeStartupLauncher();
+  } catch (error) {
+    console.error('No se pudo actualizar el inicio automático:', error);
+    throw new Error('Windows no permitió cambiar el inicio automático.');
+  }
+}
+
+function autoStartState() {
+  const saved = readSettings();
+  return {
+    supported: autoStartSupported(),
+    enabled: saved.autoStart === true,
+    hidden: saved.autoStartHidden === true,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /*  Rutas e IPC: solo se aceptan archivos elegidos en esta app         */
 /* ------------------------------------------------------------------ */
@@ -96,6 +180,17 @@ function handle(channel, listener) {
     return listener(event, ...args);
   });
 }
+
+handle('auto-start-get', () => autoStartState());
+handle('auto-start-set', (_event, value) => {
+  const enabled = value?.enabled === true;
+  const hidden = enabled && value?.hidden === true;
+  if (autoStartSupported()) {
+    applyAutoStart(enabled, hidden);
+    writeSettings({ autoStart: enabled, autoStartHidden: hidden });
+  }
+  return autoStartState();
+});
 
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
@@ -526,13 +621,14 @@ handle('default-register', async () => {
 /* ------------------------------------------------------------------ */
 /*  Ventana                                                            */
 /* ------------------------------------------------------------------ */
-function createWindow() {
+function createWindow(visible = true) {
   win = new BrowserWindow({
     width: 1360,
     height: 860,
     minWidth: 1100,
     minHeight: 600,
     backgroundColor: '#0f1014',
+    show: visible,
     title: 'Lumen PDF',
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
@@ -596,8 +692,7 @@ if (!lock) app.quit();
 app.on('second-instance', (_e, argv) => {
   const p = argv.find((a, i) => i > 0 && /\.pdf$/i.test(a));
   if (win) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
+    showMainWindow();
     if (p) {
       grantAccess(p);
       win.webContents.send('open-path', p);
@@ -612,11 +707,45 @@ app.on('open-file', (e, p) => {
   } else pendingPath = p;
 });
 
+function showMainWindow() {
+  if (!win || win.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function createTray() {
+  if (tray) return;
+  try {
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icon.png')));
+    tray.setToolTip(APP_NAME);
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Abrir Lumen PDF', click: showMainWindow },
+      {
+        label: 'Salir',
+        click: () => {
+          showMainWindow();
+          app.quit();
+        },
+      },
+    ]));
+    tray.on('double-click', showMainWindow);
+  } catch {
+    tray = null;
+  }
+}
+
 app.whenReady().then(() => {
-  const recent = readSettings().recentPaths;
+  const saved = readSettings();
+  const recent = saved.recentPaths;
   if (Array.isArray(recent)) recent.forEach(addReadablePath);
   if (pendingPath) grantAccess(pendingPath);
-  createWindow();
+  createWindow(!launchedHidden);
+  createTray();
+  if (saved.autoStart === true) applyAutoStart(true, saved.autoStartHidden === true);
   void refreshRegistrationIfMoved();
 });
 app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit());

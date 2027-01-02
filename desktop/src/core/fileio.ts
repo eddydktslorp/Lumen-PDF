@@ -62,8 +62,18 @@ export interface UpdaterState {
   error: string | null;
 }
 
+export interface AutoStartState {
+  supported: boolean;
+  enabled: boolean;
+  hidden: boolean;
+}
+
 export interface LumenBridge {
   platform: string;
+  autoStart: {
+    get(): Promise<AutoStartState>;
+    set(value: { enabled: boolean; hidden: boolean }): Promise<AutoStartState>;
+  };
   printers(): Promise<PrinterInfo[]>;
   printJob(job: PrintJobRequest): Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
   defaultApp: {

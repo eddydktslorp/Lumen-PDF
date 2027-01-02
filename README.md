@@ -36,13 +36,13 @@ Para comprobar tipos por separado: `npm run typecheck`. La versión actual es **
 Guías detalladas: **[escritorio](desktop/README.md)**, **[Android](mobile/README.md)** y **[actualizaciones](docs/ACTUALIZACIONES.md)**.
 
 ```bash
-npm run desktop:portable   # desktop/release/Lumen-PDF-<versión>-portable.exe
-npm run mobile:apk         # mobile/android/app/build/outputs/apk/debug/app-debug.apk
+npm run desktop:portable   # copia el portable a artifacts/pc/ y actualiza los metadatos
+npm run mobile:apk         # copia la APK a artifacts/mobile/ y actualiza los metadatos
 npm run mobile:sync        # compila la web y sincroniza el proyecto Android
-npm run release:manifest   # actualiza updates/latest.json con tamaños y SHA-256 reales
+npm run release:manifest   # recalcula los metadatos desde los binarios de artifacts/
 ```
 
-Los binarios locales se guardan en `artifacts/pc/` y `artifacts/mobile/` (contenido ignorado por Git; estructura y hashes en [`artifacts/README.md`](artifacts/README.md)). El núcleo Rust se prueba con `cargo test --manifest-path desktop/native/lumen-core/Cargo.toml` y se empaqueta como `resources/native/lumen-core.exe`.
+Los dos comandos de empaquetado copian su resultado a `artifacts/pc/` y `artifacts/mobile/` y regeneran `updates/latest.json`, `artifacts/latest.json` y `artifacts/SHA256SUMS.txt` con los binarios presentes en `artifacts/`. Esa carpeta está ignorada por Git; su estructura y hashes están en [`artifacts/README.md`](artifacts/README.md). El núcleo Rust se prueba con `cargo test --manifest-path desktop/native/lumen-core/Cargo.toml` y se empaqueta como `resources/native/lumen-core.exe`.
 
 La app consulta si hay una versión nueva al iniciar (una vez) y cuando se pulsa «Buscar actualizaciones». En Windows x64 se descarga la actualización, se verifica tamaño y SHA-256 con `lumen-core` y se instala al confirmar. En Android se muestra la versión nueva y se abre la descarga del APK; la instalación la confirma el usuario en Android. El formato, los límites y cómo se regenera el manifiesto están en [`docs/ACTUALIZACIONES.md`](docs/ACTUALIZACIONES.md).
 
@@ -64,7 +64,8 @@ Las vistas de Lumen Studio están en [escritorio](docs/capturas/escritorio-studi
 
 - El portable de escritorio y la APK son builds **sin firma de código de pago**. Windows puede mostrar SmartScreen y Android pedirá permitir la instalación de fuentes desconocidas. La APK publicada es **debug**, no una build de Play Store.
 - La actualización integrada de escritorio está pensada para **Windows x64**. macOS y Linux se pueden compilar, pero no tienen actualizador dentro de la app. Android muestra y abre la descarga del APK, pero no instala en silencio.
-- No hay sincronización entre dispositivos, cuentas ni autoarranque en segundo plano. Las preferencias y los documentos recientes se guardan en el almacenamiento local de la app; desinstalarla elimina sus datos.
+- No hay sincronización entre dispositivos ni cuentas. En la app de escritorio para Windows, Ajustes permite activar el inicio automático (desactivado por defecto) y arrancar en la bandeja del sistema; en Android no hay servicio en segundo plano ni autoarranque. Las preferencias y los documentos recientes se guardan en el almacenamiento local de la app; desinstalarla elimina sus datos.
+- El inicio automático de escritorio usa el registro de Windows con un lanzador en la carpeta Inicio como respaldo. Algunas políticas de seguridad o antivirus pueden impedir el cambio; si eso ocurre, la app avisa y no activa el ajuste.
 - La app no incluye `LumenThumb.dll`; las miniaturas nativas del Explorador deben compilarse aparte. Las anotaciones de texto incrustan Noto Sans (SIL OFL).
 - Las pruebas de escritorio se hicieron sobre el ejecutable empaquetado; la interfaz móvil se revisó en Chrome/Brave con emulación táctil, **no en un dispositivo Android físico**.
 - La red se usa solo para comprobar actualizaciones (una consulta al iniciar y cuando la pides) o al abrir un enlace de apoyo; el contenido de los PDF no se envía.
@@ -80,3 +81,7 @@ Desarrollado por **eddydktslorp**. Su perfil público es <https://github.com/edd
 ## Apoyo
 
 Este proyecto es libre y no comercial. Si te sirve, puedes apoyar su desarrollo en [Ko-fi](https://ko-fi.com/eddydktslorp) o con [Yape (QR)](https://raw.githubusercontent.com/eddydktslorp/Lumen-PDF/main/docs/capturas/apoyo-qr.png).
+
+<a href="https://raw.githubusercontent.com/eddydktslorp/Lumen-PDF/main/docs/capturas/apoyo-qr.png">
+  <img src="https://raw.githubusercontent.com/eddydktslorp/Lumen-PDF/main/docs/capturas/apoyo-qr.png" alt="QR de apoyo de eddydktslorp (Yape)" width="180">
+</a>

@@ -17,6 +17,8 @@ Reutiliza el enfoque y buena parte del motor PDF de la versión de escritorio (`
 
 La app consulta `updates/latest.json` en la rama `main` al iniciar (una vez) y al pulsar «Ajustes y soporte → Buscar actualizaciones». Si hay una versión nueva, muestra las notas y abre en el navegador la URL de la APK de la release. **La app nunca descarga ni instala una APK por sí sola**: Android pide confirmación en su instalador. La red no se usa para tus documentos. El formato y los límites están en [`../docs/ACTUALIZACIONES.md`](../docs/ACTUALIZACIONES.md).
 
+Android no usa inicio automático ni servicio en primer plano porque Lumen no realiza trabajo en segundo plano; no se añaden permisos de arranque artificiales. Esa parte del criterio no aplica por diseño en esta app.
+
 ## Requisitos (una sola vez)
 1. Node 18+ y **JDK 17** (el wrapper de Gradle 8.2.1 de este proyecto está preparado para JDK 17).
 2. **Android SDK**: instala Android Studio (o solo las *command-line tools*) y define `ANDROID_HOME`

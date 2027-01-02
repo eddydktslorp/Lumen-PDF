@@ -21,8 +21,8 @@
     "build:desktop": "npm --prefix desktop run build",
     "build:mobile": "npm --prefix mobile run build",
     "desktop:icons": "npm --prefix desktop run icons",
-    "desktop:portable": "npm --prefix desktop run electron:build",
-    "mobile:apk": "npm --prefix mobile run apk",
+    "desktop:portable": "npm --prefix desktop run electron:build && node scripts/release-manifest.mjs --copy windows",
+    "mobile:apk": "npm --prefix mobile run apk && node scripts/release-manifest.mjs --copy android",
     "mobile:sync": "npm --prefix mobile run android:sync",
     "release:manifest": "node scripts/release-manifest.mjs"
   }

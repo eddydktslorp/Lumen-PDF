@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import qrImage from '@/assets/apoyo-qr.png';
 import { Icon } from '@/design/icons';
 import { useStudio } from '@/design/StudioProvider';
@@ -8,6 +8,7 @@ import { useDoc } from '@/store/documentStore';
 import { useUi } from '@/store/uiStore';
 import { Button } from '@/ui/Button';
 import { Modal } from '@/ui/Modal';
+import type { AutoStartState } from '@/core/fileio';
 
 const KOFI_URL = 'https://ko-fi.com/eddydktslorp';
 const AUTHOR_URL = 'https://github.com/eddydktslorp';
@@ -53,6 +54,29 @@ export function SettingsDialog() {
   const [qrError, setQrError] = useState<string | null>(null);
   const [qrBusy, setQrBusy] = useState(false);
   const state = updater.state;
+  const [autoStart, setAutoStart] = useState<AutoStartState>({ supported: false, enabled: false, hidden: false });
+  const [autoStartBusy, setAutoStartBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    if (!window.lumen) return;
+    window.lumen.autoStart.get()
+      .then((next) => { if (alive) setAutoStart(next); })
+      .catch(() => { /* sin puente nativo: el interruptor queda desactivado */ });
+    return () => { alive = false; };
+  }, []);
+
+  const changeAutoStart = async (enabled: boolean, hidden: boolean) => {
+    setAutoStartBusy(true);
+    try {
+      const next = await window.lumen?.autoStart.set({ enabled, hidden });
+      if (next) setAutoStart(next);
+    } catch (error) {
+      ui.toast(error instanceof Error ? error.message : 'No se pudo cambiar el inicio automático.', 'error');
+    } finally {
+      setAutoStartBusy(false);
+    }
+  };
 
   const openExternal = async (url: string) => {
     if (window.lumen?.openExternal) {
@@ -147,6 +171,49 @@ export function SettingsDialog() {
                 Oscuro
               </Button>
             </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="settings-startup">
+          <h3 id="settings-startup" className="studio-heading mb-2 text-md font-semibold">Inicio</h3>
+          <div className="studio-card space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Iniciar Lumen al encender el equipo</p>
+                <p className="mt-0.5 text-xs text-fg-muted">Opcional y desactivado por defecto. Abre Lumen con tu sesión de Windows.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-label="Iniciar Lumen al encender el equipo"
+                aria-checked={autoStart.enabled}
+                disabled={!autoStart.supported || autoStartBusy}
+                onClick={() => void changeAutoStart(!autoStart.enabled, autoStart.hidden)}
+                className={`relative inline-flex h-11 w-12 shrink-0 items-center rounded-full border border-line p-1 transition-colors disabled:opacity-40 ${autoStart.enabled ? 'bg-accent' : 'bg-surface-3'}`}
+              >
+                <span className={`block h-8 w-8 rounded-full bg-white shadow transition-transform ${autoStart.enabled ? 'translate-x-2' : 'translate-x-0'}`} />
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <div>
+                <p className="text-sm font-medium">Abrir en la bandeja al iniciar</p>
+                <p className="mt-0.5 text-xs text-fg-muted">Con el inicio automático activo, Lumen arranca oculto y puedes abrirlo desde la bandeja del sistema.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-label="Abrir en la bandeja al iniciar"
+                aria-checked={autoStart.hidden}
+                disabled={!autoStart.supported || !autoStart.enabled || autoStartBusy}
+                onClick={() => void changeAutoStart(true, !autoStart.hidden)}
+                className={`relative inline-flex h-11 w-12 shrink-0 items-center rounded-full border border-line p-1 transition-colors disabled:opacity-40 ${autoStart.hidden ? 'bg-accent' : 'bg-surface-3'}`}
+              >
+                <span className={`block h-8 w-8 rounded-full bg-white shadow transition-transform ${autoStart.hidden ? 'translate-x-2' : 'translate-x-0'}`} />
+              </button>
+            </div>
+            {!autoStart.supported && (
+              <p className="text-xs text-fg-muted">El inicio automático está disponible en la app empaquetada para Windows.</p>
+            )}
           </div>
         </section>
 

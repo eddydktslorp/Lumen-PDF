@@ -41,7 +41,7 @@ npm run electron:build      # ejecutable portable en release/ (Windows)
 - Páginas: rotar, insertar, eliminar, mover, extraer, combinar y dividir; metadatos.
 - Impresión avanzada (rangos, N por hoja, escala, márgenes, color, dúplex, impresoras) y guardado.
 - Integración con Windows: visor predeterminado, «Abrir con» y proveedor nativo de miniaturas.
-- **Ajustes y soporte:** tema, privacidad, actualizaciones desde GitHub, apoyo con Yape/Ko-fi y QR descargable, autoría y la pantalla de **Lumen Studio**.
+- **Ajustes y soporte:** tema, privacidad, inicio automático opcional con bandeja del sistema en la compilación empaquetada de Windows (desactivado por defecto), actualizaciones desde GitHub, apoyo con Yape/Ko-fi y QR descargable, autoría y la pantalla de **Lumen Studio**.
 - **Actualizaciones de escritorio:** manifiesto público validado, descarga solo al confirmar, verificación de tamaño y SHA-256 con el núcleo Rust y sustitución del portable al instalar. El flujo y sus límites están en [`../docs/ACTUALIZACIONES.md`](../docs/ACTUALIZACIONES.md).
 
 ## Estructura

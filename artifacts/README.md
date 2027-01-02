@@ -7,7 +7,7 @@ Esta carpeta está reservada para los binarios compilados. Su contenido se ignor
 ```text
 artifacts/
 ├── pc/
-│   └── Lumen-PDF-1.0.0-portable.exe   84,35 MB  (88.447.318 bytes)
+│   └── Lumen-PDF-1.0.0-portable.exe   84,03 MB  (88.114.202 bytes)
 ├── mobile/
 │   └── Lumen-PDF-1.0.0-debug.apk       6,40 MB   (6.706.234 bytes)
 ├── latest.json                         metadatos del actualizador
@@ -19,8 +19,8 @@ artifacts/
 
 - Archivo: `pc/Lumen-PDF-1.0.0-portable.exe`
 - Versión de producto: `1.0.0`
-- Tamaño: `88.447.318` bytes
-- SHA-256: `75f95617297f5f8f281d67892cd8eccfd44e73576d70addad5b6a246f5f98eab`
+- Tamaño: `88.114.202` bytes
+- SHA-256: `e0b38f64ae90a719ed68bf120dc7bb3591fd23e064821c8126ff5654dd4bc805`
 - `appId`: `com.lumenpdf.app`
 - Incluye el verificador Rust `lumen-core` en `resources/native/lumen-core.exe`.
 - No está firmado con un certificado de código: Windows puede mostrar el aviso habitual de SmartScreen.
@@ -52,7 +52,7 @@ Get-Content artifacts/SHA256SUMS.txt | ForEach-Object {
 ### Cambios de esta versión
 
 - **Lumen Studio aplicado a la interfaz real:** `StudioProvider`, `studio.css`, tokens `--studio-*` y `data-studio="lumen"` se usan en escritorio y móvil. Ajustes muestra la sección visible Lumen Studio con sus muestras de color.
-- **Ajustes y soporte en ambas apps:** tema, privacidad, actualizaciones, apoyo voluntario con Ko-fi o Yape/QR, y enlace de autoría «Por eddydktslorp».
+- **Ajustes y soporte en ambas apps:** tema, privacidad, actualizaciones, inicio automático de Windows en escritorio, apoyo voluntario con Ko-fi o Yape/QR, y enlace de autoría «Por eddydktslorp».
 - **Actualizador integrado:** `updates/latest.json` es el manifiesto público. La app consulta una vez al iniciar y al pulsar «Buscar actualizaciones». En Windows x64 la descarga y la instalación son acciones explícitas; en Android se abre la descarga del APK y Android pide confirmación.
 - **Verificador local en Rust:** `lumen-core` calcula SHA-256, comprueba tamaño y escribe errores JSON con códigos de salida estables; tiene pruebas unitarias y se incluye en el portable.
 - **Accesibilidad y táctil:** objetivos de 44 px en la app móvil, hojas y diálogos con portal, foco atrapado y cierre con Escape, y protección contra clics sintetizados después de un pellizco.
@@ -67,6 +67,7 @@ Get-Content artifacts/SHA256SUMS.txt | ForEach-Object {
 - `npm test` cubre el validador de actualizaciones, el verificador Rust y la comprobación de tipos móvil.
 - El ejecutable de escritorio se arrancó empaquetado y se comprobó que carga un PDF y que el actualizador valida su respuesta.
 - La interfaz móvil se revisó con el servidor de desarrollo en Brave con emulación táctil; **no se probó en un dispositivo Android físico**. El APK se compiló con JDK 17 y Android SDK 34.
+- El inicio automático se probó en el portable empaquetado: la interfaz muestra y guarda la preferencia, pero este entorno bloqueó al proceso de Electron tanto el registro `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` como la carpeta Inicio (`EPERM`). La app avisa del bloqueo y deja el ajuste desactivado; no se pudo confirmar el arranque en una sesión nueva de Windows.
 
 ## Regenerar los builds
 
@@ -82,22 +83,7 @@ npm run desktop:portable
 npm run mobile:apk
 ```
 
-Después copia los resultados:
-
-- `desktop/release/Lumen-PDF-1.0.0-portable.exe` → `artifacts/pc/`
-- `mobile/android/app/build/outputs/apk/debug/app-debug.apk` → `artifacts/mobile/Lumen-PDF-1.0.0-debug.apk`
-
-Genera los metadatos y el archivo de comprobación desde la raíz:
-
-```bash
-npm run release:manifest
-```
-
-```powershell
-Get-FileHash artifacts/pc/*.exe, artifacts/mobile/*.apk, artifacts/latest.json -Algorithm SHA256 |
-  ForEach-Object { "{0}  {1}" -f $_.Hash.ToLower(), ($_.Path -replace '^.*\\artifacts\\', '') } |
-  Set-Content artifacts/SHA256SUMS.txt -Encoding ascii
-```
+Los dos comandos copian su salida a `artifacts/pc/Lumen-PDF-1.0.0-portable.exe` y `artifacts/mobile/Lumen-PDF-1.0.0-debug.apk` y regeneran `updates/latest.json`, `artifacts/latest.json` y `artifacts/SHA256SUMS.txt`. El manifiesto se calcula con los dos binarios que haya en `artifacts/`, así que ejecuta ambos comandos antes de publicar. Si los sustituyes a mano, ejecuta `npm run release:manifest` para recalcular los hashes y las sumas.
 
 ## Notas
 
