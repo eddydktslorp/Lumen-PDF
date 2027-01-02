@@ -2,14 +2,15 @@
 
 Esta carpeta está reservada para los binarios compilados. Su contenido se ignora en Git salvo este README; los builds no deben versionarse.
 
-## Builds disponibles · versión 1.0.0 (25-12-2026)
+## Builds disponibles · versión 1.0.0 (enero de 2027)
 
 ```text
 artifacts/
 ├── pc/
-│   └── Lumen-PDF-1.0.0-portable.exe   83,65 MB  (87.712.864 bytes)
+│   └── Lumen-PDF-1.0.0-portable.exe   84,35 MB  (88.447.318 bytes)
 ├── mobile/
-│   └── Lumen-PDF-1.0.0-debug.apk      5,31 MB   (5.565.849 bytes)
+│   └── Lumen-PDF-1.0.0-debug.apk       6,40 MB   (6.706.234 bytes)
+├── latest.json                         metadatos del actualizador
 ├── SHA256SUMS.txt
 └── README.md
 ```
@@ -18,8 +19,10 @@ artifacts/
 
 - Archivo: `pc/Lumen-PDF-1.0.0-portable.exe`
 - Versión de producto: `1.0.0`
-- SHA-256: `8d0f92fd9867332d1b36d7bda0cc2aee1c776a353095d89492bcff51aa752b4e`
+- Tamaño: `88.447.318` bytes
+- SHA-256: `75f95617297f5f8f281d67892cd8eccfd44e73576d70addad5b6a246f5f98eab`
 - `appId`: `com.lumenpdf.app`
+- Incluye el verificador Rust `lumen-core` en `resources/native/lumen-core.exe`.
 - No está firmado con un certificado de código: Windows puede mostrar el aviso habitual de SmartScreen.
 - No incluye `LumenThumb.dll`; las miniaturas nativas del Explorador siguen pendientes de compilación y prueba.
 
@@ -27,28 +30,16 @@ artifacts/
 
 - Archivo: `mobile/Lumen-PDF-1.0.0-debug.apk`
 - Paquete: `com.lumenpdf.app`; `versionName 1.0.0`; `versionCode 10001`.
+- Tamaño: `6.706.234` bytes
 - `minSdk 22`; `targetSdk 34`; `allowBackup=false`.
-- SHA-256: `2170316bda10f32feefe99a8ba35c5026090a48f06264a4522f9c24c93959230`
+- SHA-256: `819a8720bb4932375215920b31ff1afb176bdd4b99fe3b3c8627cdb46770c96b`
 - Es un APK **debug** instalable para pruebas; no es una build firmada para Google Play.
 
-### Cambios de esta versión
+### Metadatos del actualizador y comprobaciones
 
-- **Bloqueo de descarga durante el pellizco:** mientras hay dos dedos activos ninguna página se desmonta, aunque el gesto dure varios segundos o la transformación la saque temporalmente del viewport. Al soltar se recalcula la visibilidad y se liberan solo las páginas realmente alejadas.
-- **Las páginas visibles ya no se quedan en blanco al pellizcar:** si el `IntersectionObserver` las marca fuera de vista durante la transformación del gesto, su canvas se conserva (histéresis de 1,4 s) y se vuelve a comprobar la visibilidad al asentar el visor.
-- **Zoom sin saltos de página:** el ancla espera a que la altura real del contenedor confirme la nueva escala, bloquea el cambio de página por el scroll provisional y recalcula la página en el frame siguiente; el scroll normal se reanuda al soltar.
-- **Renderizado serializado y priorizado:** `pdf.js` dibuja un canvas a la vez, empieza por la página visible y renderiza el texto después; al asentar el zoom se descartan las páginas que quedaron fuera del margen.
-- **Carga de páginas prioritaria:** la hidratación de tamaños ya no lanza 32 peticiones al abrir; espera 700 ms y procesa lotes de 8 con pausas, dejando libre a `pdf.js` para dibujar las primeras páginas.
-- En una prueba con un PDF de 24 páginas, la primera página estuvo dibujada en ~0,30 s y la segunda en ~0,31 s.
-- El canvas se limita a 2400 px de lado y ~3 MP para que el zoom alto no dispare la memoria ni el coste de rasterizado.
-- En una prueba con 112 páginas y CPU simulada 4× más lenta, el pellizco de entrada y salida mantuvo la página 8, el scroll normal siguió actualizando la página y las tareas largas del pellizco de entrada bajaron de 11 a 1.
-- El pellizco ya no se interpreta como un toque ni navega a otra página; la página permanece estable al aumentar o reducir el zoom.
-- Navegación y `scroll` del visor ya no se desvían por el ajuste automático de tamaño.
-- Se cancelan correctamente el dibujo, la selección y el arrastre de hojas cuando aparece un segundo dedo.
-- El doble toque de presentación se reinicia después de movimientos o pellizcos.
+`latest.json` se publica como asset de la release y también se versiona en `../updates/latest.json`. Contiene la versión, las notas, y el tamaño y SHA-256 de los dos artefactos. En Windows, `lumen-core` comprueba el archivo descargado antes de instalarlo. En Android, la app solo abre la página de descarga del APK; la instalación la confirma el usuario.
 
-### Comprobación de integridad
-
-Desde la raíz del repositorio:
+`SHA256SUMS.txt` cubre el portable, la APK y `latest.json`. Para comprobar desde la raíz del repositorio:
 
 ```powershell
 Get-Content artifacts/SHA256SUMS.txt | ForEach-Object {
@@ -58,6 +49,25 @@ Get-Content artifacts/SHA256SUMS.txt | ForEach-Object {
 }
 ```
 
+### Cambios de esta versión
+
+- **Lumen Studio aplicado a la interfaz real:** `StudioProvider`, `studio.css`, tokens `--studio-*` y `data-studio="lumen"` se usan en escritorio y móvil. Ajustes muestra la sección visible Lumen Studio con sus muestras de color.
+- **Ajustes y soporte en ambas apps:** tema, privacidad, actualizaciones, apoyo voluntario con Ko-fi o Yape/QR, y enlace de autoría «Por eddydktslorp».
+- **Actualizador integrado:** `updates/latest.json` es el manifiesto público. La app consulta una vez al iniciar y al pulsar «Buscar actualizaciones». En Windows x64 la descarga y la instalación son acciones explícitas; en Android se abre la descarga del APK y Android pide confirmación.
+- **Verificador local en Rust:** `lumen-core` calcula SHA-256, comprueba tamaño y escribe errores JSON con códigos de salida estables; tiene pruebas unitarias y se incluye en el portable.
+- **Accesibilidad y táctil:** objetivos de 44 px en la app móvil, hojas y diálogos con portal, foco atrapado y cierre con Escape, y protección contra clics sintetizados después de un pellizco.
+- **Estabilidad del visor móvil:** el zoom conserva el punto focal, las páginas no se desmontan durante el gesto, el renderizado por canvas se serializa y la hidratación de tamaños espera y se hace por lotes.
+- **Documentación y confianza:** README con inicio rápido, arquitectura, compilación, límites y apoyo; capturas reales en `../docs/capturas/`; `NOTICE` y licencia PolyForm Noncommercial 1.0.0 actualizada a 2027.
+- El pellizco ya no se interpreta como un toque ni navega a otra página. En una prueba con un PDF de 24 páginas, la primera página estuvo dibujada en ~0,30 s y la segunda en ~0,31 s.
+- El canvas se limita a 2400 px de lado y ~3 MP para que el zoom alto no dispare la memoria ni el coste de rasterizado.
+- En una prueba con 112 páginas y CPU simulada 4× más lenta, el pellizco de entrada y salida mantuvo la página 8 y las tareas largas del pellizco de entrada bajaron de 11 a 1.
+
+### Estado de las pruebas
+
+- `npm test` cubre el validador de actualizaciones, el verificador Rust y la comprobación de tipos móvil.
+- El ejecutable de escritorio se arrancó empaquetado y se comprobó que carga un PDF y que el actualizador valida su respuesta.
+- La interfaz móvil se revisó con el servidor de desarrollo en Brave con emulación táctil; **no se probó en un dispositivo Android físico**. El APK se compiló con JDK 17 y Android SDK 34.
+
 ## Regenerar los builds
 
 Desde la raíz de `lumen-pdf-repo`:
@@ -65,7 +75,7 @@ Desde la raíz de `lumen-pdf-repo`:
 ```bash
 npm run setup
 
-# Escritorio: requiere Windows para el portable
+# Escritorio: requiere Windows y Rust para el portable
 npm run desktop:portable
 
 # Android: requiere JDK 17 y Android SDK con la plataforma 34
@@ -77,10 +87,14 @@ Después copia los resultados:
 - `desktop/release/Lumen-PDF-1.0.0-portable.exe` → `artifacts/pc/`
 - `mobile/android/app/build/outputs/apk/debug/app-debug.apk` → `artifacts/mobile/Lumen-PDF-1.0.0-debug.apk`
 
-Genera el archivo de comprobación desde la raíz:
+Genera los metadatos y el archivo de comprobación desde la raíz:
+
+```bash
+npm run release:manifest
+```
 
 ```powershell
-Get-FileHash artifacts/pc/*.exe, artifacts/mobile/*.apk -Algorithm SHA256 |
+Get-FileHash artifacts/pc/*.exe, artifacts/mobile/*.apk, artifacts/latest.json -Algorithm SHA256 |
   ForEach-Object { "{0}  {1}" -f $_.Hash.ToLower(), ($_.Path -replace '^.*\\artifacts\\', '') } |
   Set-Content artifacts/SHA256SUMS.txt -Encoding ascii
 ```

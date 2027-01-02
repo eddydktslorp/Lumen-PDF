@@ -1,0 +1,8 @@
+Lumen PDF 1.0.0: lectura tranquila, también en tus manos.
+
+• Lumen Studio: una identidad propia para Ajustes, títulos, tarjetas y controles, sin cambiar la sencillez del visor.
+• Ajustes y soporte en escritorio y Android: tema, privacidad, actualizaciones, apoyo al proyecto con Yape/Ko-fi y el código QR descargable.
+• Actualizaciones desde la app: en Windows la descarga y la instalación solo ocurren después de tu confirmación; en Android se comprueba la versión y se abre la página de descarga del APK para que tú instales.
+• Nuevo verificador local en Rust (lumen-core) con SHA-256 para comprobar el tamaño y la integridad de las descargas de escritorio antes de instalar.
+• Mejoras de accesibilidad y táctiles: objetivos de 44 px, hojas y diálogos con foco gestionado, y pellizco sin saltos de página.
+• Documentación de actualizaciones, compilación reproducible, pruebas y licencia PolyForm Noncommercial 1.0.0 actualizada a 2027.

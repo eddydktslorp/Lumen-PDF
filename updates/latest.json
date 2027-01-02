@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "product": "Lumen PDF",
+  "version": "1.0.0",
+  "releasedAt": "2027-01-02T01:01:34.459Z",
+  "releaseUrl": "https://github.com/eddydktslorp/Lumen-PDF/releases/tag/v1.0.0",
+  "notes": "Lumen PDF 1.0.0: lectura tranquila, también en tus manos.\n\n• Lumen Studio: una identidad propia para Ajustes, títulos, tarjetas y controles, sin cambiar la sencillez del visor.\n• Ajustes y soporte en escritorio y Android: tema, privacidad, actualizaciones, apoyo al proyecto con Yape/Ko-fi y el código QR descargable.\n• Actualizaciones desde la app: en Windows la descarga y la instalación solo ocurren después de tu confirmación; en Android se comprueba la versión y se abre la página de descarga del APK para que tú instales.\n• Nuevo verificador local en Rust (lumen-core) con SHA-256 para comprobar el tamaño y la integridad de las descargas de escritorio antes de instalar.\n• Mejoras de accesibilidad y táctiles: objetivos de 44 px, hojas y diálogos con foco gestionado, y pellizco sin saltos de página.\n• Documentación de actualizaciones, compilación reproducible, pruebas y licencia PolyForm Noncommercial 1.0.0 actualizada a 2027.",
+  "platforms": {
+    "windows-x64": {
+      "mode": "assisted",
+      "asset": "Lumen-PDF-1.0.0-portable.exe",
+      "url": "https://github.com/eddydktslorp/Lumen-PDF/releases/download/v1.0.0/Lumen-PDF-1.0.0-portable.exe",
+      "size": 88447318,
+      "sha256": "75f95617297f5f8f281d67892cd8eccfd44e73576d70addad5b6a246f5f98eab"
+    },
+    "android": {
+      "mode": "manual",
+      "asset": "Lumen-PDF-1.0.0-debug.apk",
+      "url": "https://github.com/eddydktslorp/Lumen-PDF/releases/download/v1.0.0/Lumen-PDF-1.0.0-debug.apk",
+      "size": 6706234,
+      "sha256": "819a8720bb4932375215920b31ff1afb176bdd4b99fe3b3c8627cdb46770c96b"
+    }
+  }
+}
