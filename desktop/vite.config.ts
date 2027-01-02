@@ -33,6 +33,6 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: { port: 5173, strictPort: true },
-  build: { target: 'es2022', outDir: 'dist', chunkSizeWarningLimit: 1500 },
+  build: { target: 'es2022', outDir: 'dist', chunkSizeWarningLimit: 1500, assetsInlineLimit: 600_000 },
   optimizeDeps: { exclude: ['pdfjs-dist'] },
 });

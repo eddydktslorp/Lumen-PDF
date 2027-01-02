@@ -38,6 +38,30 @@ export interface PrintJobRequest {
   silent: boolean;
 }
 
+export type UpdaterStatus =
+  | 'idle'
+  | 'checking'
+  | 'up-to-date'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'installing'
+  | 'error';
+
+export interface UpdaterState {
+  status: UpdaterStatus;
+  currentVersion: string;
+  latestVersion: string | null;
+  notes: string;
+  releaseUrl: string;
+  assetName: string;
+  size: number;
+  progress: number | null;
+  downloadedPath: string | null;
+  checkedAt: string | null;
+  error: string | null;
+}
+
 export interface LumenBridge {
   platform: string;
   printers(): Promise<PrinterInfo[]>;
@@ -53,9 +77,19 @@ export interface LumenBridge {
   readPath(path: string): Promise<PickedFile & { path: string }>;
   saveFile(name: string, data: Uint8Array): Promise<string | null>;
   writePath(path: string, data: Uint8Array): Promise<void>;
+  /** Guarda un archivo (p. ej. el QR de apoyo) en la carpeta Descargas y devuelve su ruta. */
+  saveDownload(name: string, data: Uint8Array): Promise<string>;
+  openExternal(url: string): Promise<boolean>;
   onOpenPath(cb: (path: string) => void): () => void;
   onSaveAndClose(cb: () => void): () => void;
   closeAfterSave(): void;
+  updater: {
+    status(): Promise<UpdaterState>;
+    check(): Promise<UpdaterState>;
+    download(): Promise<UpdaterState>;
+    install(): Promise<{ ok: boolean; error?: string }>;
+    onStatus(cb: (state: UpdaterState) => void): () => void;
+  };
 }
 
 declare global {

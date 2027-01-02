@@ -1,9 +1,12 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net } = require('electron');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
+const { Readable, Transform } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
+const { OWNER_REPO, validateManifest, isNewer, selectPlatform } = require('./updater-core.cjs');
 const registerHandler = ipcMain.handle.bind(ipcMain);
 
 const isDev = !!process.env.VITE_DEV;
@@ -27,19 +30,32 @@ app.setAppUserModelId('com.lumenpdf.app');
 /* ------------------------------------------------------------------ */
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 function readSettings() {
-  try {
-    return JSON.parse(fsSync.readFileSync(settingsFile(), 'utf8'));
-  } catch {
-    return {};
+  for (const file of [settingsFile(), `${settingsFile()}.bak`]) {
+    try {
+      const parsed = JSON.parse(fsSync.readFileSync(file, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+    } catch {
+      /* se intenta con la copia de respaldo */
+    }
   }
+  return {};
 }
 function writeSettings(patch) {
   const next = { ...readSettings(), ...patch };
+  const file = settingsFile();
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   try {
-    fsSync.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-    fsSync.writeFileSync(settingsFile(), JSON.stringify(next, null, 2));
+    fsSync.mkdirSync(path.dirname(file), { recursive: true });
+    if (fsSync.existsSync(file)) fsSync.copyFileSync(file, `${file}.bak`);
+    // Escribir y renombrar evita dejar settings.json truncado si la app se cierra a mitad.
+    fsSync.writeFileSync(tmp, JSON.stringify(next, null, 2), { encoding: 'utf8', mode: 0o600 });
+    fsSync.renameSync(tmp, file);
   } catch {
-    /* sin permisos de escritura: se ignora */
+    try {
+      fsSync.rmSync(tmp, { force: true });
+    } catch {
+      /* sin permisos de escritura: se ignora */
+    }
   }
   return next;
 }
@@ -83,12 +99,14 @@ function handle(channel, listener) {
 
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
-function openExternalUrl(raw) {
+async function openExternalUrl(raw) {
   try {
     const url = new URL(raw);
-    if (EXTERNAL_PROTOCOLS.has(url.protocol)) void shell.openExternal(url.href).catch(() => undefined);
+    if (!EXTERNAL_PROTOCOLS.has(url.protocol)) return false;
+    await shell.openExternal(url.href);
+    return true;
   } catch {
-    /* URL no válida: se ignora */
+    return false;
   }
 }
 
@@ -108,6 +126,271 @@ function isAppUrl(raw) {
 
 /** En la versión portable, process.execPath apunta a una carpeta temporal; el .exe real es PORTABLE_EXECUTABLE_FILE */
 const exePath = () => process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+
+/* ------------------------------------------------------------------ */
+/*  Actualizaciones: consulta → consentimiento → descarga verificada → */
+/*  instalación explícita. Solo se acepta un manifiesto del repo.      */
+/* ------------------------------------------------------------------ */
+const UPDATER_MANIFEST_URL = `https://github.com/${OWNER_REPO}/releases/latest/download/latest.json`;
+let availableManifest = null;
+
+function initialUpdaterState(status = 'idle') {
+  return {
+    status,
+    currentVersion: app.getVersion(),
+    latestVersion: null,
+    notes: '',
+    releaseUrl: '',
+    assetName: '',
+    size: 0,
+    progress: null,
+    downloadedPath: null,
+    checkedAt: null,
+    error: null,
+  };
+}
+
+let updaterState = initialUpdaterState();
+
+function broadcastUpdater() {
+  updaterState.currentVersion = app.getVersion();
+  if (win && !win.isDestroyed()) win.webContents.send('updater-status', { ...updaterState });
+  return { ...updaterState };
+}
+
+function updaterErrorMessage(error, fallback) {
+  const text = error && typeof error.message === 'string' ? error.message.slice(0, 240) : '';
+  return text || fallback;
+}
+
+function bundledCore() {
+  const exe = process.platform === 'win32' ? 'lumen-core.exe' : 'lumen-core';
+  const candidates = [
+    path.join(process.resourcesPath || '', 'native', exe),
+    path.join(__dirname, '..', 'native', 'bin', exe),
+    path.join(__dirname, '..', 'native', 'lumen-core', 'target', 'release', exe),
+  ];
+  return candidates.find((candidate) => fsSync.existsSync(candidate)) ?? null;
+}
+
+function verifyFileIntegrity(file, expectedHash) {
+  return new Promise((resolve, reject) => {
+    const core = bundledCore();
+    if (!core) {
+      reject(new Error('Falta el verificador local lumen-core. Vuelve a instalar Lumen PDF.'));
+      return;
+    }
+    execFile(
+      core,
+      ['verify', '--file', file, '--sha256', expectedHash],
+      { windowsHide: true, timeout: 180_000, maxBuffer: 1024 * 1024 },
+      (error, stdout) => {
+        let result = null;
+        try {
+          const lines = String(stdout || '').trim().split(/\r?\n/);
+          result = JSON.parse(lines[lines.length - 1] || '');
+        } catch {
+          /* se informa como fallo de verificación */
+        }
+        if (error) {
+          reject(new Error(
+            result?.error === 'hash-mismatch'
+              ? 'El archivo descargado no superó la verificación de integridad.'
+              : 'No se pudo verificar la actualización descargada.',
+          ));
+          return;
+        }
+        if (!result || result.ok !== true) {
+          reject(new Error('No se pudo verificar la actualización descargada.'));
+          return;
+        }
+        resolve(result);
+      },
+    );
+  });
+}
+
+async function fetchUpdateManifest() {
+  const response = await net.fetch(UPDATER_MANIFEST_URL, {
+    headers: { 'Cache-Control': 'no-cache' },
+    redirect: 'follow',
+  });
+  if (!response.ok) throw new Error(`GitHub respondió ${response.status}.`);
+  let raw;
+  try {
+    raw = await response.json();
+  } catch {
+    throw new Error('El manifiesto publicado no es JSON válido.');
+  }
+  return validateManifest(raw);
+}
+
+handle('updater-status', () => ({ ...updaterState, currentVersion: app.getVersion() }));
+
+handle('updater-check', async () => {
+  if (updaterState.status === 'downloading' || updaterState.status === 'installing') return { ...updaterState };
+  availableManifest = null;
+  updaterState = initialUpdaterState('checking');
+  updaterState.checkedAt = new Date().toISOString();
+  broadcastUpdater();
+  try {
+    const manifest = await fetchUpdateManifest();
+    Object.assign(updaterState, {
+      latestVersion: manifest.version,
+      notes: manifest.notes,
+      releaseUrl: manifest.releaseUrl,
+    });
+    if (!isNewer(manifest.version, app.getVersion())) {
+      updaterState.status = 'up-to-date';
+      return broadcastUpdater();
+    }
+    const asset = selectPlatform(manifest);
+    if (!asset) {
+      updaterState.status = 'error';
+      updaterState.error = 'No hay una actualización automática para esta plataforma. Consulta la página de descargas.';
+      return broadcastUpdater();
+    }
+    availableManifest = manifest;
+    Object.assign(updaterState, {
+      status: 'available',
+      assetName: asset.asset,
+      size: asset.size,
+    });
+    return broadcastUpdater();
+  } catch (error) {
+    updaterState.status = 'error';
+    updaterState.error = `No se pudo comprobar la actualización: ${updaterErrorMessage(error, 'error de red')}`;
+    return broadcastUpdater();
+  }
+});
+
+handle('updater-download', async () => {
+  if (updaterState.status !== 'available' || !availableManifest) return { ...updaterState };
+  const asset = availableManifest.platforms['windows-x64'];
+  updaterState.status = 'downloading';
+  updaterState.progress = 0;
+  updaterState.error = null;
+  updaterState.downloadedPath = null;
+  broadcastUpdater();
+
+  const dir = path.join(app.getPath('userData'), 'updates');
+  const finalPath = path.join(dir, asset.asset);
+  const tempPath = `${finalPath}.part`;
+  try {
+    await fs.mkdir(dir, { recursive: true });
+    await fs.rm(tempPath, { force: true });
+    const response = await net.fetch(asset.url, { redirect: 'follow' });
+    if (!response.ok || !response.body) throw new Error(`GitHub respondió ${response.status}.`);
+
+    let received = 0;
+    let lastProgress = 0;
+    const meter = new Transform({
+      transform(chunk, _encoding, callback) {
+        received += chunk.length;
+        const now = Date.now();
+        if (now - lastProgress >= 160) {
+          lastProgress = now;
+          updaterState.progress = Math.min(99, Math.round((received / asset.size) * 100));
+          broadcastUpdater();
+        }
+        callback(null, chunk);
+      },
+    });
+    await pipeline(Readable.fromWeb(response.body), meter, fsSync.createWriteStream(tempPath, { mode: 0o600 }));
+    if (received !== asset.size) {
+      throw new Error(`El archivo descargado mide ${received} bytes; se esperaban ${asset.size}.`);
+    }
+    await verifyFileIntegrity(tempPath, asset.sha256);
+    await fs.rm(finalPath, { force: true });
+    await fs.rename(tempPath, finalPath);
+    Object.assign(updaterState, { status: 'downloaded', progress: 100, downloadedPath: finalPath });
+    return broadcastUpdater();
+  } catch (error) {
+    await fs.rm(tempPath, { force: true }).catch(() => {});
+    Object.assign(updaterState, {
+      status: 'available',
+      progress: null,
+      error: `No se pudo descargar la actualización: ${updaterErrorMessage(error, 'error de red')}`,
+    });
+    return broadcastUpdater();
+  }
+});
+
+async function scheduleUpdateInstall() {
+  if (!IS_WIN) throw new Error('La instalación automática de la actualización solo está disponible en Windows.');
+  const source = updaterState.downloadedPath;
+  const destination = exePath();
+  if (!source || !fsSync.existsSync(source)) throw new Error('Vuelve a descargar la actualización.');
+  if (!/\.exe$/i.test(destination)) throw new Error('No se encontró el ejecutable de Lumen PDF.');
+  const dir = path.dirname(source);
+  const scriptPath = path.join(dir, `apply-update-${Date.now()}.ps1`);
+  const quote = (value) => `'${String(value).replace(/'/g, "''")}'`;
+  // El script se ejecuta fuera de la app: espera a que salga, reemplaza el portable
+  // (reintentando si antivirus lo bloquea un instante) y abre la versión nueva.
+  const script = [
+    '$ErrorActionPreference = "Stop"',
+    `$lumenPid = ${process.pid}`,
+    'for ($i = 0; $i -lt 90; $i++) { if (-not (Get-Process -Id $lumenPid -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 500 }',
+    `for ($i = 0; $i -lt 120; $i++) { try { Copy-Item -LiteralPath ${quote(source)} -Destination ${quote(destination)} -Force -ErrorAction Stop; break } catch { if ($i -eq 119) { throw }; Start-Sleep -Milliseconds 500 } }`,
+    `Start-Process -FilePath ${quote(destination)}`,
+    'Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue',
+    `Remove-Item -LiteralPath ${quote(source)} -Force -ErrorAction SilentlyContinue`,
+  ].join('\r\n');
+  await fs.writeFile(scriptPath, script, { encoding: 'utf8' });
+  const child = spawn(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+    { detached: true, stdio: 'ignore', windowsHide: true },
+  );
+  child.unref();
+}
+
+handle('updater-install', async () => {
+  if (updaterState.status !== 'downloaded' || !updaterState.downloadedPath) {
+    return { ok: false, error: 'Primero descarga la actualización.' };
+  }
+  try {
+    // El clic explícito en «Instalar y reiniciar» es el consentimiento: la ventana
+    // ya no debe quedar atrapada en el diálogo de cambios sin guardar.
+    await scheduleUpdateInstall();
+    Object.assign(updaterState, { status: 'installing', error: null });
+    broadcastUpdater();
+    allowClose = true;
+    setTimeout(() => app.quit(), 350);
+    return { ok: true };
+  } catch (error) {
+    Object.assign(updaterState, {
+      status: 'downloaded',
+      error: updaterErrorMessage(error, 'No se pudo preparar la instalación.'),
+    });
+    broadcastUpdater();
+    return { ok: false, error: updaterState.error };
+  }
+});
+
+handle('open-external', async (_event, raw) => {
+  if (typeof raw !== 'string' || raw.length > 2048) return false;
+  return openExternalUrl(raw);
+});
+
+handle('save-download', async (_event, name, data) => {
+  if (!ArrayBuffer.isView(data) || data.byteLength > 32 * 1024 * 1024) {
+    throw new Error('Descarga no válida.');
+  }
+  const original = typeof name === 'string' ? path.basename(name.replace(/\\/g, '/')) : 'descarga';
+  let safe = original.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim().slice(0, 120) || 'descarga';
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(safe)) safe = `lumen-${safe}`;
+  const extension = path.extname(safe);
+  const stem = safe.slice(0, safe.length - extension.length) || 'descarga';
+  const directory = app.getPath('downloads');
+  await fs.mkdir(directory, { recursive: true });
+  let destination = path.join(directory, safe);
+  for (let n = 2; fsSync.existsSync(destination) && n < 1000; n += 1) {
+    destination = path.join(directory, `${stem} (${n})${extension}`);
+  }
+  await fs.writeFile(destination, Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+  return destination;
+});
 
 const run = (cmd, args) =>
   new Promise((resolve, reject) => execFile(cmd, args, { windowsHide: true }, (err, stdout) => (err ? reject(err) : resolve(stdout))));

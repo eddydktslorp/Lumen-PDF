@@ -12,6 +12,7 @@
     "setup": "npm run install:desktop && npm run install:mobile",
     "install:desktop": "npm --prefix desktop ci",
     "install:mobile": "npm --prefix mobile ci",
+    "test": "npm --prefix desktop test && npm --prefix mobile run typecheck",
     "typecheck": "npm --prefix desktop run typecheck && npm --prefix mobile run typecheck",
     "dev:desktop": "npm --prefix desktop run dev",
     "dev:desktop:electron": "npm --prefix desktop run electron:dev",
@@ -22,6 +23,7 @@
     "desktop:icons": "npm --prefix desktop run icons",
     "desktop:portable": "npm --prefix desktop run electron:build",
     "mobile:apk": "npm --prefix mobile run apk",
-    "mobile:sync": "npm --prefix mobile run android:sync"
+    "mobile:sync": "npm --prefix mobile run android:sync",
+    "release:manifest": "node scripts/release-manifest.mjs"
   }
 }

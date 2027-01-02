@@ -9,7 +9,7 @@ const csp = (): Plugin => ({
   apply: 'build',
   transformIndexHtml(html) {
     const policy =
-      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' blob: data:; frame-src blob:;";
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' blob: data: https://raw.githubusercontent.com https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com https://api.github.com; frame-src blob:;";
     return html.replace('</title>', `</title>\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
   },
 });
@@ -33,6 +33,6 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: { port: 5173, strictPort: true },
-  build: { target: 'es2022', outDir: 'dist', chunkSizeWarningLimit: 1500 },
+  build: { target: 'es2022', outDir: 'dist', chunkSizeWarningLimit: 1500, assetsInlineLimit: 600_000 },
   optimizeDeps: { exclude: ['pdfjs-dist'] },
 });

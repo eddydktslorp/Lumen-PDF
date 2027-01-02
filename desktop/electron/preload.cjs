@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('lumen', {
   readPath: (p) => ipcRenderer.invoke('read-path', p),
   saveFile: (name, data) => ipcRenderer.invoke('save-file', name, data),
   writePath: (p, data) => ipcRenderer.invoke('write-path', p, data),
+  saveDownload: (name, data) => ipcRenderer.invoke('save-download', name, data),
+  openExternal: (url) => ipcRenderer.invoke('open-external', url),
   printers: () => ipcRenderer.invoke('list-printers'),
   printJob: (job) => ipcRenderer.invoke('print-job', job),
   onOpenPath: (cb) => subscribe('open-path', cb),
@@ -21,5 +23,12 @@ contextBridge.exposeInMainWorld('lumen', {
     status: () => ipcRenderer.invoke('default-status'),
     register: () => ipcRenderer.invoke('default-register'),
     dismiss: () => ipcRenderer.invoke('default-dismiss'),
+  },
+  updater: {
+    status: () => ipcRenderer.invoke('updater-status'),
+    check: () => ipcRenderer.invoke('updater-check'),
+    download: () => ipcRenderer.invoke('updater-download'),
+    install: () => ipcRenderer.invoke('updater-install'),
+    onStatus: (cb) => subscribe('updater-status', cb),
   },
 });

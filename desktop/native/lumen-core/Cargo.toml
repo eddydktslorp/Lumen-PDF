@@ -1,0 +1,15 @@
+[package]
+name = "lumen-core"
+version = "1.0.0"
+edition = "2021"
+authors = ["eddydktslorp"]
+license = "PolyForm-Noncommercial-1.0.0"
+description = "Utilidades locales de Lumen PDF: verificación de actualizaciones"
+publish = false
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+panic = "abort"
+

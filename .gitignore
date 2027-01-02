@@ -5,6 +5,7 @@ node_modules/
 desktop/dist/
 desktop/release/
 desktop/native/bin/
+desktop/native/lumen-core/target/
 desktop/*.tsbuildinfo
 mobile/dist/
 mobile/*.tsbuildinfo
