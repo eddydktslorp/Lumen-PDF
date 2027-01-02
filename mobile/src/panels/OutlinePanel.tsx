@@ -46,7 +46,7 @@ function Row({ n, depth }: { n: Node; depth: number }) {
   return (
     <div>
       <div className="flex items-center" style={{ paddingLeft: depth * 12 }}>
-        <button type="button" aria-label="Expandir" className={`grid h-6 w-5 place-items-center text-fg-faint ${n.children.length ? '' : 'invisible'}`} onClick={() => setOpen(!open)}>
+        <button type="button" aria-label="Expandir" className={`grid h-10 w-10 place-items-center text-fg-faint ${n.children.length ? '' : 'invisible'}`} onClick={() => setOpen(!open)}>
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} />
         </button>
         <button type="button" className="list-row min-w-0 flex-1" disabled={n.page === null} onClick={() => n.page && useViewer.getState().goTo(n.page, n.y)}>

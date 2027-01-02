@@ -9,6 +9,7 @@ import { Sheets } from '@/layout/Sheets';
 import { PasswordSheet } from '@/layout/PasswordSheet';
 import { Welcome } from '@/layout/Welcome';
 import { Presentation } from '@/layout/Presentation';
+import { checkMobileUpdate } from '@/core/updater';
 
 export default function App() {
   const theme = useUi((s) => s.theme);
@@ -21,6 +22,23 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#16181d' : '#ffffff');
   }, [theme]);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void checkMobileUpdate().then((result) => {
+        if (!active || result.status !== 'available') return;
+        useUi.getState().toast(
+          `Lumen PDF ${result.update.version} está disponible. Ábrelo en Más → Ajustes y soporte para actualizar.`,
+          'info',
+        );
+      });
+    }, 3500);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-bg" data-tool={tool}>

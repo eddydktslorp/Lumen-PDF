@@ -15,6 +15,10 @@ export interface LumenNativePlugin {
   setPresentation(opts: { enabled: boolean; landscape: boolean }): Promise<void>;
   /** Cierra la actividad y vuelve a la app anterior (la que abrió el PDF) */
   closeToPrevious(): Promise<void>;
+  /** Abre un enlace https en el navegador del sistema */
+  openExternal(opts: { url: string }): Promise<void>;
+  /** Guarda una imagen PNG en Descargas/Lumen PDF (Android 10+) */
+  saveImage(opts: { base64: string; name: string }): Promise<{ path: string }>;
 }
 export const LumenNative = registerPlugin<LumenNativePlugin>('LumenNative');
 

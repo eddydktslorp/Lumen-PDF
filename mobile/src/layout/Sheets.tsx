@@ -14,6 +14,7 @@ import { Button } from '@/ui/Button';
 import { Field, Segmented, Slider, Switch, Divider } from '@/ui/Controls';
 import { Sheet } from '@/ui/Sheet';
 import { PagesSheetBody } from './PagesSheet';
+import { SettingsBody } from './SettingsSheet';
 import type { DialogId } from '@/types';
 
 const close = () => useUi.getState().setDialog(null);
@@ -227,7 +228,7 @@ function SignatureBody() {
       <canvas ref={ref} width={SW} height={SH} aria-label="Área para dibujar la firma" className="w-full rounded-lg border border-line-strong bg-white" style={{ touchAction: 'none' }} onPointerDown={down} onPointerMove={move} onPointerUp={() => (drawing.current = false)} onPointerCancel={() => (drawing.current = false)} />
       <div className="flex items-center gap-3">
         <span className="text-xs text-fg-muted">Tinta</span>
-        {INK.map((c) => <button key={c} type="button" aria-label={c} onClick={() => setColor(c)} className={`h-8 w-8 rounded-full border ${color === c ? 'border-fg ring-2 ring-accent' : 'border-line-strong'}`} style={{ background: c }} />)}
+        {INK.map((c) => <button key={c} type="button" aria-label={`Color de firma ${c}`} aria-pressed={color === c} onClick={() => setColor(c)} className={`h-10 w-10 rounded-full border ${color === c ? 'border-fg ring-2 ring-accent' : 'border-line-strong'}`} style={{ background: c }} />)}
         <Button variant="ghost" className="ml-auto" disabled={empty} onClick={() => { ref.current!.getContext('2d')!.clearRect(0, 0, SW, SH); setEmpty(true); }}>Borrar</Button>
       </div>
       <Button variant="primary" disabled={empty} onClick={accept}>Usar firma</Button>
@@ -265,6 +266,7 @@ export function Sheets() {
     case 'split': return <Sheet {...common}><SplitBody /></Sheet>;
     case 'print': return <Sheet {...common}><PrintBody /></Sheet>;
     case 'signature': return <Sheet {...common}><SignatureBody /></Sheet>;
+    case 'settings': return <Sheet {...common} size="tall"><SettingsBody /></Sheet>;
     default: return null;
   }
 }

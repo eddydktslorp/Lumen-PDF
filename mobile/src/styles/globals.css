@@ -75,7 +75,7 @@
     @apply inline-flex h-11 shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-base active:scale-[.97] font-medium transition-colors duration-fast disabled:pointer-events-none disabled:opacity-40;
   }
   .btn-sm {
-    @apply h-9 px-3 text-sm;
+    @apply h-10 px-3 text-sm;
   }
   .btn-primary {
     @apply bg-accent text-accent-fg hover:bg-accent-hover;
@@ -197,7 +197,7 @@
 
 /* Chip de herramienta (barra de herramientas inferior) */
 .chip {
-  display: inline-flex; height: 40px; flex-shrink: 0; align-items: center; gap: 8px;
+  display: inline-flex; height: 44px; flex-shrink: 0; align-items: center; gap: 8px;
   border-radius: 999px; padding: 0 14px; font-size: 14px; font-weight: 500; white-space: nowrap;
   color: rgb(var(--c-text-muted)); background: rgb(var(--c-surface-2)); border: 1px solid rgb(var(--c-border));
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);

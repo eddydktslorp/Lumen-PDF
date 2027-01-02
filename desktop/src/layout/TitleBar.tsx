@@ -1,6 +1,7 @@
 import { useUi } from '@/store/uiStore';
 import { useDoc } from '@/store/documentStore';
 import { useAnn } from '@/store/annotationStore';
+import { useUpdater } from '@/hooks/useUpdater';
 import { COMMANDS, getCommand, isEnabled, runCommand } from '@/core/commands';
 import { MENUS } from '@/design/navigation';
 import { Logo } from '@/design/Logo';
@@ -21,6 +22,7 @@ export function TitleBar() {
   const dirty = useDoc((s) => s.dirty);
   const hasAnn = useAnn((s) => s.items.length > 0);
   const theme = useUi((s) => s.theme);
+  const { state: updateState } = useUpdater();
   // Se lee el estado del documento para que los menús recalculen "disabled" al cambiar
   useDoc((s) => s.pdf);
   useAnn((s) => s.past.length + s.future.length);
@@ -48,6 +50,14 @@ export function TitleBar() {
       </div>
 
       <div className="app-no-drag flex items-center gap-0.5">
+        <span className="relative flex items-center">
+          <IconButton
+            icon="settings"
+            label={updateState.status === 'available' ? 'Ajustes · hay una actualización disponible' : 'Ajustes'}
+            onClick={() => useUi.getState().setDialog('settings')}
+          />
+          {updateState.status === 'available' && <span className="pointer-events-none absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />}
+        </span>
         <IconButton icon="command" label="Paleta de comandos" shortcut={getCommand('ui.palette')!.shortcut} onClick={() => runCommand('ui.palette')} />
         <IconButton icon={theme === 'dark' ? 'sun' : 'moon'} label="Cambiar tema" shortcut={getCommand('view.theme')!.shortcut} onClick={() => runCommand('view.theme')} />
       </div>

@@ -83,6 +83,7 @@ export const SHEET_TITLES: Record<string, string> = {
   print: 'Imprimir',
   info: 'Propiedades',
   tools: 'Herramientas',
+  settings: 'Ajustes y soporte',
 };
 
 /** Menú "Más": secciones con ids de comando ('sheet:xxx' abre una hoja) */
@@ -91,6 +92,7 @@ export const MORE_SECTIONS: { title: string; items: string[] }[] = [
   { title: 'Vista', items: ['view.present', 'view.fitWidth', 'view.fitPage', 'view.actualSize', 'view.invert', 'view.theme'] },
   { title: 'Navegar', items: ['sheet:goto', 'sheet:outline', 'sheet:annotations', 'sheet:forms'] },
   { title: 'Páginas', items: ['pages.rotateCW', 'pages.rotateCCW', 'pages.insertBlank', 'pages.delete', 'pages.extract', 'pages.merge', 'pages.split'] },
+  { title: 'Lumen', items: ['sheet:settings'] },
 ];
 
 /** Hojas accesibles desde "Más" que no son comandos */
@@ -100,6 +102,7 @@ export const SHEET_ENTRIES: Record<string, { label: string; icon: IconName; dial
   'sheet:outline': { label: 'Marcadores', icon: 'list', dialog: 'outline' },
   'sheet:annotations': { label: 'Anotaciones', icon: 'comment', dialog: 'annotations' },
   'sheet:forms': { label: 'Formularios', icon: 'form', dialog: 'forms' },
+  'sheet:settings': { label: 'Ajustes y soporte', icon: 'settings', dialog: 'settings' },
 };
 
 export const ZOOM_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];

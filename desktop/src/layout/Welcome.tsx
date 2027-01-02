@@ -37,6 +37,13 @@ export function Welcome() {
             ))}
           </div>
         )}
+        <button
+          type="button"
+          className="studio-link text-xs text-fg-faint hover:text-fg-muted"
+          onClick={() => void window.lumen?.openExternal('https://github.com/eddydktslorp')}
+        >
+          Por eddydktslorp
+        </button>
       </div>
     </div>
   );

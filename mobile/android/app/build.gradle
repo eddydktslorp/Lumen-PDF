@@ -1,3 +1,4 @@
+// Lumen PDF · Autor: eddydktslorp · https://github.com/eddydktslorp
 apply plugin: 'com.android.application'
 
 def keystoreProps = new Properties()

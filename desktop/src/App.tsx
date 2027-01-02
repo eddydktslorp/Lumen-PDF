@@ -26,6 +26,8 @@ import { PasswordDialog } from '@/layout/PasswordDialog';
 import { Presentation } from '@/layout/Presentation';
 import { DefaultAppDialog } from '@/layout/DefaultAppDialog';
 import { PrintDialog } from '@/layout/PrintDialog';
+import { SettingsDialog } from '@/layout/SettingsDialog';
+import { useUpdater } from '@/hooks/useUpdater';
 import type { PanelId } from '@/types';
 
 const PANEL_VIEW: Record<PanelId, () => JSX.Element> = {
@@ -55,12 +57,26 @@ export default function App() {
   const presenting = useUi((s) => s.presenting);
   const hasDoc = useDoc((s) => !!s.pdf);
   const [dragging, setDragging] = useState(false);
+  const updater = useUpdater();
 
   useShortcuts();
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  /* Aviso no intrusivo cuando hay una versión nueva; la instalación siempre es manual. */
+  useEffect(() => {
+    if (!updater.available) return;
+    const timer = window.setTimeout(() => {
+      void updater.check().then((next) => {
+        if (next?.status === 'available') {
+          useUi.getState().toast(`Lumen PDF ${next.latestVersion} está disponible. Ábrelo en Ajustes para actualizar.`, 'info');
+        }
+      });
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [updater.check, updater.available]);
 
   /* Primera vez en Windows: preguntar si Lumen será el visor de PDF predeterminado */
   useEffect(() => {
@@ -137,6 +153,7 @@ export default function App() {
       <PasswordDialog />
       {dialog === 'defaultApp' && <DefaultAppDialog />}
       {dialog === 'print' && <PrintDialog />}
+      {dialog === 'settings' && <SettingsDialog />}
       <ToastHost />
       {presenting && hasDoc && <Presentation />}
     </div>

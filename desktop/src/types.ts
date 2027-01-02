@@ -26,7 +26,7 @@ export type ToolId =
   | 'eraser';
 
 export type PanelId = 'thumbnails' | 'outline' | 'search' | 'annotations' | 'forms';
-export type DialogId = 'palette' | 'shortcuts' | 'signature' | 'split' | 'password' | 'defaultApp' | 'print';
+export type DialogId = 'palette' | 'shortcuts' | 'signature' | 'split' | 'password' | 'defaultApp' | 'print' | 'settings';
 export type FitMode = 'width' | 'page' | 'custom';
 
 /**

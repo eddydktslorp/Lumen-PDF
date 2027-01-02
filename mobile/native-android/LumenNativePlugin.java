@@ -1,9 +1,13 @@
 package com.lumenpdf.app;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.os.Build;
+import android.os.Environment;
 import android.view.Window;
 import android.view.WindowManager;
 import androidx.core.view.WindowCompat;
@@ -20,6 +24,7 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintDocumentInfo;
 import android.print.PrintManager;
 import android.provider.OpenableColumns;
+import android.provider.MediaStore;
 import android.util.Base64;
 
 import com.getcapacitor.JSObject;
@@ -29,6 +34,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.FileOutputStream;
+import java.io.OutputStream;
 
 /** Puente nativo: impresión del sistema y nombre real de los PDF recibidos (content://). */
 @CapacitorPlugin(name = "LumenNative")
@@ -104,6 +110,69 @@ public class LumenNativePlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             call.resolve();
             getActivity().finishAndRemoveTask();
+        });
+    }
+
+    /** Abre un enlace web en el navegador del sistema (solo http/https). */
+    @PluginMethod
+    public void openExternal(final PluginCall call) {
+        final String url = call.getString("url");
+        if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
+            call.reject("URL no permitida");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getActivity().startActivity(intent);
+                call.resolve();
+            } catch (ActivityNotFoundException e) {
+                call.reject("No hay una app para abrir el enlace");
+            } catch (Exception e) {
+                call.reject("No se pudo abrir el enlace");
+            }
+        });
+    }
+
+    /** Guarda una imagen en Descargas/Lumen PDF usando MediaStore (Android 10 o superior). */
+    @PluginMethod
+    public void saveImage(final PluginCall call) {
+        final String b64 = call.getString("base64");
+        final String name = call.getString("name", "imagen.png");
+        if (b64 == null) {
+            call.reject("Sin imagen para guardar");
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            call.reject("La descarga directa necesita Android 10 o superior");
+            return;
+        }
+        final byte[] data = Base64.decode(b64, Base64.DEFAULT);
+        getActivity().runOnUiThread(() -> {
+            Uri uri = null;
+            try {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Lumen PDF");
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) throw new IllegalStateException("No se pudo crear el archivo");
+                try (OutputStream out = getContext().getContentResolver().openOutputStream(uri)) {
+                    if (out == null) throw new IllegalStateException("No se pudo abrir el archivo");
+                    out.write(data);
+                }
+                values.clear();
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                getContext().getContentResolver().update(uri, values, null, null);
+                call.resolve(new JSObject().put("path", "Descargas/Lumen PDF/" + name));
+            } catch (Exception e) {
+                if (uri != null) {
+                    try { getContext().getContentResolver().delete(uri, null, null); } catch (Exception ignored) { /* nada que limpiar */ }
+                }
+                call.reject("No se pudo guardar la imagen");
+            }
         });
     }
 

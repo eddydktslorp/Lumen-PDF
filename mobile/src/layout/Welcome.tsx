@@ -4,6 +4,7 @@ import { useDoc } from '@/store/documentStore';
 import { useUi } from '@/store/uiStore';
 import { Button } from '@/ui/Button';
 import { Spinner } from '@/ui/Controls';
+import { openExternalUrl } from '@/core/updater';
 
 export function Welcome() {
   const loading = useDoc((s) => s.loading);
@@ -18,7 +19,16 @@ export function Welcome() {
         </div>
       </div>
       {loading ? <Spinner size={28} /> : <Button variant="primary" icon="open" className="h-14 w-full max-w-xs text-md" onClick={() => void openFromPicker()}>Abrir PDF</Button>}
-      <button type="button" className="text-sm text-fg-faint active:text-fg" onClick={() => useUi.getState().toggleTheme()}>Tema: {theme === 'dark' ? 'oscuro' : 'claro'} · cambiar</button>
+      <div className="flex flex-col items-center gap-2">
+        <button type="button" className="min-h-[44px] rounded-md px-3 text-sm text-fg-faint active:text-fg" onClick={() => useUi.getState().toggleTheme()}>Tema: {theme === 'dark' ? 'oscuro' : 'claro'} · cambiar</button>
+        <button
+          type="button"
+          className="studio-link min-h-[44px] px-2 text-sm"
+          onClick={() => void openExternalUrl('https://github.com/eddydktslorp').catch(() => undefined)}
+        >
+          Por eddydktslorp
+        </button>
+      </div>
     </div>
   );
 }

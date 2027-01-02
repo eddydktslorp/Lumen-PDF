@@ -60,7 +60,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
           aria-selected={value === o.id}
           type="button"
           onClick={() => onChange(o.id)}
-          className={`h-7 flex-1 rounded-[5px] text-xs font-medium transition-colors duration-fast ${value === o.id ? 'bg-surface-3 text-fg shadow-1' : 'text-fg-muted hover:text-fg'}`}
+          className={`h-10 flex-1 rounded-[5px] text-xs font-medium transition-colors duration-fast ${value === o.id ? 'bg-surface-3 text-fg shadow-1' : 'text-fg-muted hover:text-fg'}`}
         >
           {o.label}
         </button>

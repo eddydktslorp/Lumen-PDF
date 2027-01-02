@@ -26,7 +26,7 @@ export function AppBar() {
     <header className="shrink-0 overflow-hidden bg-surface transition-[height] duration-slow" style={{ height: hidden ? 0 : 'calc(var(--appbar-h) + var(--sat))', paddingTop: hidden ? 0 : 'var(--sat)' }}>
       <div className="flex h-appbar items-center gap-1 border-b border-line px-1">
         <IconButton icon="chevronLeft" label="Cerrar documento" onClick={closeDocument} />
-        <button type="button" className="min-w-0 flex-1 px-1 text-left" onClick={() => useUi.getState().setDialog('info')}>
+        <button type="button" className="flex h-11 min-w-0 flex-1 flex-col justify-center px-1 text-left" onClick={() => useUi.getState().setDialog('info')}>
           <div className="truncate text-md font-semibold leading-tight">{name.replace(/\.pdf$/i, '')}</div>
           <div className="truncate text-xs text-fg-faint">{dirty ? 'Cambios sin guardar' : 'Lumen PDF'}</div>
         </button>
@@ -47,7 +47,7 @@ export function ToolStrip() {
     <div className="shrink-0 animate-slide-in-right border-t border-line bg-surface">
       {tool !== 'select' && <p className="truncate px-4 pt-2 text-xs text-fg-muted">{hint}</p>}
       <div className="flex h-toolstrip items-center gap-2 px-3">
-        <button type="button" aria-label="Estilo" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line-strong bg-surface-2 active:scale-95" onClick={() => useUi.getState().setDialog('style')}>
+        <button type="button" aria-label="Estilo" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line-strong bg-surface-2 active:scale-95" onClick={() => useUi.getState().setDialog('style')}>
           <span className="h-5 w-5 rounded-full border border-white/40" style={{ background: color }} />
         </button>
         <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto overflow-y-hidden py-1">
@@ -103,7 +103,7 @@ export function PageIndicator() {
   const page = useViewer((s) => s.page);
   const total = useDoc((s) => s.numPages);
   return (
-    <button type="button" onClick={() => useUi.getState().setDialog('goto')} className="absolute bottom-3 left-1/2 z-sticky -translate-x-1/2 rounded-full border border-line bg-surface/90 px-4 py-1.5 font-mono text-sm shadow-2 backdrop-blur active:scale-95">
+    <button type="button" onClick={() => useUi.getState().setDialog('goto')} className="absolute bottom-3 left-1/2 z-sticky inline-flex min-h-[44px] -translate-x-1/2 items-center rounded-full border border-line bg-surface/90 px-4 py-2 font-mono text-sm shadow-2 backdrop-blur active:scale-95">
       {page} / {total}
     </button>
   );
@@ -111,7 +111,7 @@ export function PageIndicator() {
 
 /* ------------------------------ Barras contextuales ------------------------------ */
 const pill = 'absolute left-1/2 z-sticky flex -translate-x-1/2 items-center gap-1 rounded-full border border-line bg-surface-2 p-1 shadow-3 animate-pop-in';
-const pillBtn = 'flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-fg active:bg-surface-3 disabled:opacity-40';
+const pillBtn = 'flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-fg active:bg-surface-3 disabled:opacity-40';
 
 /** Aparece al seleccionar texto (mantener pulsado): marcar o copiar. Y al seleccionar una anotación: editar/estilo/borrar. */
 export function ContextBar() {

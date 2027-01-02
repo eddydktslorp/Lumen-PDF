@@ -27,7 +27,7 @@ export type ToolId =
 
 export type PanelId = 'thumbnails' | 'outline' | 'search' | 'annotations' | 'forms';
 /** Todo lo que se abre como hoja inferior: los 5 paneles + ajustes, menú, ir a página, firma, imprimir… */
-export type DialogId = PanelId | 'style' | 'more' | 'goto' | 'signature' | 'split' | 'print' | 'info' | 'tools';
+export type DialogId = PanelId | 'style' | 'more' | 'goto' | 'signature' | 'split' | 'print' | 'info' | 'tools' | 'settings';
 export type AppMode = 'read' | 'edit';
 export type FitMode = 'width' | 'page' | 'custom';
 
